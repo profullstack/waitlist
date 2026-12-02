@@ -101,7 +101,7 @@ The page reports one exposure a day; a signup is the conversion. Both go through
 waitlist API, which holds the CrawlProof token. Stop the experiment with a winner in
 CrawlProof and every page switches to it. Turn it off per site with `"ab": false`.
 
-## Plugins (0.4)
+## Plugins (0.4; buyaday 0.6; book + promo 0.7)
 
 Every page showcases all plugins by default. Pick per site in `sites.json`:
 `"plugins": ["form", "board"]` keeps only those, `"plugins": { "faq": false }` drops some.
@@ -117,6 +117,8 @@ Every page showcases all plugins by default. Pick per site in `sites.json`:
 | `share` | a Share button on the board, also behind CoinPay sign-in |
 | `feed` | `feed.xml` (RSS) and `feed.json` (JSON Feed) of the page and its resources, for syndication |
 | `buyaday` | `<pf-buy-a-day>` from [@profullstack/marketing-widgets](https://github.com/profullstack/marketing-widgets): the next free doors on [holi.days](https://holi.days.pit.world/calendars) calendars (ones matching the site's keywords first), baked in and refreshed live, every sale credited to this site with `?ref=<host>`. Nothing shows when the feed is down. `buyadayKeywords` / `buyadayLimit` in `sites.json` override the keywords and count (default 3) |
+| `book` | The Profullstack pitch (four solution lines) and `<book-a-call>`, our booking widget: open times from the OutreachGraph public calendar in the reader's own time zone, booked inline as a PairUX call. A plain link to the booking page without script. `"booking": {"handle": "chovy"}` picks the calendar |
+| `promo` | "More from the network": sister properties from the live `@profullstack/cross-promo` catalog, tagged `utm_medium=waitlist`. `"promoAudience": "developers"` (or a list) overrides the audience picked from the hierarchy |
 
 `keywords` (also the `<meta name="keywords">`) default to the name's labels plus the tagline's
 meaningful words; set `keywords` or `resourcesQuery` per site to steer the resources.
