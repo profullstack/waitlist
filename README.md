@@ -22,11 +22,45 @@ moshcode name c0mpute alt.atheism <site_id>        # https://alt.atheism and alt
 `waitlist build-many sites.json --out sites` builds one folder per entry
 (`[{ name, title, tagline, about, points, look, kicker }]`).
 
-Each site gets `index.html`, `404.html`, `robots.txt`, `sitemap.xml`, the CSS and chart
+Each site gets `index.html`, `404.html`, `og.png`, `llms.txt`, `robots.txt`, `sitemap.xml`, the CSS and chart
 assets, the Profullstack webring footer and (for Moshpit names) the pit.world footer, plus
 the network's crawlproof tag. Leave `--look` out and one is picked from the name: `comp.*`
 terminal, `alt.*` GeoCities, `sci.*` matrix, `rec.*` synthwave, `soc.*` vaporwave,
 `news.*` amber, `talk.*` neon.
+
+## SEO, social cards, AEO and GEO
+
+Every site is built with its own search and share metadata, written from that site's name,
+tagline and points (no generic copy):
+
+- **Head:** unique `<title>`, meta description (160 chars max), canonical, robots,
+  theme-color (the look's canvas), SVG + PNG icons, `lang`.
+- **Social:** `og:*` (title, description, url, type, site_name, locale, image with
+  width/height/alt) and `twitter:card=summary_large_image`.
+- **`og.png`:** a real 1200x630 PNG rendered at build time in the site's look (colors,
+  type, decoration) with its name, tagline and call to action, via `@resvg/resvg-js`
+  (prebuilt, no system deps). `og.svg` sits next to it.
+- **AEO:** JSON-LD `@graph` with WebSite, Organization, WebPage and FAQPage. The same 3-5
+  Q&As show on the page as a visible FAQ, under an answer-first summary.
+- **GEO:** `/llms.txt` (what it is, status: waitlist, how to join, FAQ), `sitemap.xml`
+  (with the image), `robots.txt` that names and allows the AI crawlers (GPTBot,
+  ClaudeBot, PerplexityBot, Google-Extended, ...), and an IndexNow key file;
+  `waitlist indexnow sites.json` pings IndexNow after publishing.
+
+Canonical URL: a Moshpit name only resolves through a Moshpit-aware resolver, so its
+canonical (and every absolute URL in the cards) is the pit.world relay,
+`https://<name>.pit.world/`, with `https://<name>/` as the alternate. Clearnet names use
+`https://<name>/`.
+
+Override anything per site in `sites.json`: `url`, `nativeUrl`, `image`, `imageAlt`,
+`seoTitle`, `description`, `summary`, `faq` (`[{ q, a }]`), `keywords`, `sameAs`,
+`audience`, `lang`, `locale`, `siteName`, `themeColor`, `twitter`, `publisher`,
+`schema` (extra JSON-LD nodes), `indexnowKey`, `updated`.
+
+```js
+import { normalize } from '@profullstack/waitlist/build';
+import { headTags, jsonLd, llmsTxt, ogSvg, svgToPng } from '@profullstack/waitlist/seo';
+```
 
 ## Use the components on any page
 
