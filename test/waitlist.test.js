@@ -79,7 +79,7 @@ test('pageHtml escapes copy and wires the look, form and stats', () => {
 
 test('buildSite writes a complete static site offline', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'wl-'));
-  await buildSite({ name: 'comp.unix', tagline: 'Unix.' }, dir, { footers: false });
+  await buildSite({ name: 'comp.unix', tagline: 'Unix.' }, dir, { footers: false, fetchImpl: async () => ({ ok: false }) });
   for (const f of ['index.html', '404.html', 'robots.txt', 'sitemap.xml', '.well-known/openwebring.json', 'assets/looks.css', 'assets/charts.global.js', 'assets/waitlist.js', 'assets/icon.svg']) await access(join(dir, f));
   assert.match(await readFile(join(dir, 'index.html'), 'utf8'), /data-look="terminal"/);
 });
@@ -172,7 +172,7 @@ test('clip and wrap keep copy inside the card', () => {
 
 test('buildSite writes og.png, llms.txt and the IndexNow key', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'wl-'));
-  const s = await buildSite(spec, dir, { footers: false });
+  const s = await buildSite(spec, dir, { footers: false, fetchImpl: async () => ({ ok: false }) });
   assert.deepEqual(pngSize(await readFile(join(dir, 'og.png'))), { width: 1200, height: 630 });
   assert.deepEqual(pngSize(await readFile(join(dir, 'assets/icon-192.png'))), { width: 192, height: 192 });
   for (const f of ['llms.txt', 'robots.txt', 'sitemap.xml', `${s.indexnowKey}.txt`, 'og.svg']) await access(join(dir, f));

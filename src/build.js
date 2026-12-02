@@ -3,6 +3,7 @@
  * for one name, ready for `c0mpute hosting publish <dir> --name <site>`.
  */
 import { mkdir, writeFile, copyFile, readFile } from 'node:fs/promises';
+import { pluginSet, keywordsFor, runPlugins, baseSlot } from './plugins.js';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -107,6 +108,7 @@ export function normalize(spec) {
     look: LOOKS.includes(spec.look) ? spec.look : lookFor(name),
     marquee: spec.marquee || `Welcome to ${name}! You are visitor #000${(name.length * 7919) % 9000 + 1000}. Sign the waitlist below!`,
     crawlproof: spec.crawlproof === undefined ? (moshpit ? MOSHPIT_STATS_SITE : null) : spec.crawlproof,
+    plugins: pluginSet(spec.plugins),
     ab: spec.ab === false ? null : { ...DEFAULT_AB, ...(spec.ab || {}) },
     lang: spec.lang || 'en',
     locale: spec.locale || 'en_US',
@@ -127,12 +129,15 @@ export function normalize(spec) {
   s.description = spec.description || d.description;
   s.summary = spec.summary || d.summary;
   s.imageAlt = spec.imageAlt || d.imageAlt;
+  if (!s.plugins.has('ab')) s.ab = null;
+  if (!s.keywords.length) s.keywords = keywordsFor(s);
+  s.resourcesQuery = spec.resourcesQuery || '';
   s.faq = Array.isArray(spec.faq) && spec.faq.length ? spec.faq.map((f) => ({ q: f.q ?? f.question, a: f.a ?? f.answer })) : d.faq;
   return s;
 }
 
 /** The page HTML. `footers` is pre-rendered HTML (webring row, pit.world footer) placed last. */
-export function pageHtml(s, { footers = '', noindex = false } = {}) {
+export function pageHtml(s, { footers = '', noindex = false, slot = baseSlot(s) } = {}) {
   const points = s.points.length
     ? `<section class="stack" aria-labelledby="what"><h2 id="what">What's coming</h2><ul class="waitlist-points">${s.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></section>`
     : '';
@@ -149,6 +154,7 @@ ${headTags(s, { noindex })}
 <link rel="stylesheet" href="assets/charts.css">
 <link rel="stylesheet" href="assets/waitlist.css">
 ${jsonLdTag(s)}
+${slot.head.join('\n')}
 </head>
 <body class="waitlist-page">
 <div data-look-marquee aria-hidden="true"><span>${esc(s.marquee)}</span></div>
@@ -159,24 +165,21 @@ ${jsonLdTag(s)}
     <p class="waitlist-tagline">${esc(s.tagline)}</p>
     <p class="waitlist-answer">${esc(s.summary)}</p>
     ${about}
-    <waitlist-form dn="${esc(s.dn)}" api="${esc(s.api)}" button="${esc(s.button)}">
-      <form class="stack" method="post" action="${esc(s.api)}/api/waitlist"><label for="wl-email">Email</label>
-      <div class="field-group"><input id="wl-email" name="email" type="email" autocomplete="email" required><button type="submit">${esc(s.button)}</button></div></form>
-    </waitlist-form>
+    ${slot.hero.join('\n')}
   </header>
   <div class="grid" data-columns="2">
     ${points ? `<div class="card">${points}</div>` : ''}
-    <section class="card stack" aria-labelledby="count"><h2 id="count">Who's waiting</h2>
-      <waitlist-stats dn="${esc(s.dn)}" api="${esc(s.api)}" days="30"></waitlist-stats>
-    </section>
+    ${slot.cards.join('\n')}
   </div>
-  ${faqHtml(s)}
+  ${s.plugins.has('faq') ? faqHtml(s) : ''}
+  ${slot.sections.join('\n')}
   <p class="waitlist-meta">${s.moshpit ? `Also at <a href="${esc(s.nativeUrl)}">${esc(s.nativeUrl.replace(/\/$/, ''))}</a> on the Moshpit. ` : ''}One email when it opens, nothing else. Hosted on <a href="https://c0mpute.com/hosting">c0mpute</a>.</p>
 </main>
 <footer class="site-footer container"><p class="waitlist-meta">${esc(s.title)} · <a href="llms.txt">llms.txt</a>${s.moshpit ? ' · <a href="https://pit.world/directory">pit.world directory</a>' : ''}</p></footer>
 ${footers}
 <script src="assets/charts.global.js"></script>
 <script type="module" src="assets/waitlist.js"></script>
+${slot.scripts.join('\n')}
 ${s.crawlproof ? `<script defer data-site="${esc(s.crawlproof)}" src="https://crawlproof.com/stats.js"></script>` : ''}
 </body>
 </html>
@@ -212,7 +215,7 @@ export async function renderFooters(s, { fetchImpl = globalThis.fetch } = {}) {
  * Write the site for one spec into `out`. Returns the normalized spec.
  * `images: false` skips the PNG renders (og.png, icons), e.g. where @resvg/resvg-js cannot load.
  */
-export async function buildSite(spec, out, { footers = true, images = true, fetchImpl } = {}) {
+export async function buildSite(spec, out, { footers = true, images = true, fetchImpl, cacheDir = null } = {}) {
   const s = normalize(spec);
   await mkdir(join(out, 'assets'), { recursive: true });
   await mkdir(join(out, '.well-known'), { recursive: true });
@@ -233,8 +236,9 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
     await writeFile(join(out, 'assets', 'icon-180.png'), await svgToPng(icon, { width: 180 }));
   }
   const foot = footers ? await renderFooters(s, { fetchImpl }) : '';
-  await writeFile(join(out, 'index.html'), pageHtml(s, { footers: foot }));
-  await writeFile(join(out, '404.html'), pageHtml(s, { footers: foot, noindex: true }));
+  const { slot } = await runPlugins(s, out, { fetchImpl, cacheDir });
+  await writeFile(join(out, 'index.html'), pageHtml(s, { footers: foot, slot }));
+  await writeFile(join(out, '404.html'), pageHtml(s, { footers: foot, noindex: true, slot }));
   await writeFile(join(out, 'robots.txt'), robotsTxt(s));
   await writeFile(join(out, 'sitemap.xml'), sitemapXml(s));
   await writeFile(join(out, 'llms.txt'), llmsTxt(s));

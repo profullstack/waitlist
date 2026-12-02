@@ -1,6 +1,6 @@
 {
   "name": "@profullstack/waitlist",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Email waitlist for any launch page: a <waitlist-form> web component, a live signup chart, and a static-site builder on @profullstack/css + @profullstack/charts.",
   "type": "module",
   "license": "MIT",
@@ -48,7 +48,8 @@
     "@profullstack/charts": "^0.3.0",
     "@profullstack/css": "^0.6.0",
     "@profullstack/footer": "^0.7.3",
-    "@resvg/resvg-js": "^2.6.2"
+    "@resvg/resvg-js": "^2.6.2",
+    "@profullstack/comments": "^0.1.1"
   },
   "devDependencies": {
     "@profullstack/abtest": "^0.1.0"

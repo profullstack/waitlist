@@ -100,3 +100,22 @@ page and [CrawlProof](https://crawlproof.com/dashboard/experiments/waitlist-look
 The page reports one exposure a day; a signup is the conversion. Both go through the
 waitlist API, which holds the CrawlProof token. Stop the experiment with a winner in
 CrawlProof and every page switches to it. Turn it off per site with `"ab": false`.
+
+## Plugins (0.4)
+
+Every page showcases all plugins by default. Pick per site in `sites.json`:
+`"plugins": ["form", "board"]` keeps only those, `"plugins": { "faq": false }` drops some.
+
+| plugin | adds |
+| --- | --- |
+| `form` | the waitlist signup |
+| `stats` | who's waiting: a count and a signup chart |
+| `ab` | the look A/B test (see above) |
+| `faq` | visible questions and answers (the FAQPage JSON-LD stays) |
+| `resources` | useful reading from our own search: `pit.world/api/search?q=<keywords>` at build time, cached in `--cache` (default `.waitlist-cache`), shown with summaries, saved as `resources.json` |
+| `board` | WWWThreads-style posts and replies ([@profullstack/comments](https://www.npmjs.com/package/@profullstack/comments)); reading is open, posting needs **Sign in with CoinPay**; RSS of the posts |
+| `share` | a Share button on the board, also behind CoinPay sign-in |
+| `feed` | `feed.xml` (RSS) and `feed.json` (JSON Feed) of the page and its resources, for syndication |
+
+`keywords` (also the `<meta name="keywords">`) default to the name's labels plus the tagline's
+meaningful words; set `keywords` or `resourcesQuery` per site to steer the resources.
