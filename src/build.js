@@ -2,9 +2,10 @@
  * @profullstack/waitlist/build: write a complete static waitlist site (no server)
  * for one name, ready for `c0mpute hosting publish <dir> --name <site>`.
  */
-import { mkdir, writeFile, copyFile, readFile } from 'node:fs/promises';
+import { mkdir, writeFile, copyFile, readFile, readdir } from 'node:fs/promises';
 import { pluginSet, keywordsFor, runPlugins, baseSlot } from './plugins.js';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -237,14 +238,38 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   }
   const foot = footers ? await renderFooters(s, { fetchImpl }) : '';
   const { slot } = await runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs });
-  await writeFile(join(out, 'index.html'), pageHtml(s, { footers: foot, slot }));
-  await writeFile(join(out, '404.html'), pageHtml(s, { footers: foot, noindex: true, slot }));
+  // Assets are cached by browsers and gateways (max-age 1 h), so a page must name the
+  // exact build of every script and stylesheet it needs, or a new page runs old code.
+  const ver = await versionAssets(out);
+  await writeFile(join(out, 'index.html'), withAssetVersion(pageHtml(s, { footers: foot, slot }), ver));
+  await writeFile(join(out, '404.html'), withAssetVersion(pageHtml(s, { footers: foot, noindex: true, slot }), ver));
   await writeFile(join(out, 'robots.txt'), robotsTxt(s));
   await writeFile(join(out, 'sitemap.xml'), sitemapXml(s));
   await writeFile(join(out, 'llms.txt'), llmsTxt(s));
   await writeFile(join(out, `${s.indexnowKey}.txt`), `${s.indexnowKey}\n`);
   await writeFile(join(out, '.well-known', 'openwebring.json'), JSON.stringify({ name: s.title, url: s.url, ring: 'profullstack', description: s.tagline }, null, 2) + '\n');
   return s;
+}
+
+/** A short hash of everything in assets/; module imports between assets carry it too. */
+export async function versionAssets(out) {
+  const dir = join(out, 'assets');
+  const names = (await readdir(dir)).sort();
+  const h = createHash('sha256');
+  for (const n of names) h.update(n).update(await readFile(join(dir, n)));
+  const ver = h.digest('hex').slice(0, 10);
+  for (const n of names.filter((x) => x.endsWith('.js'))) {
+    const f = join(dir, n);
+    const src = await readFile(f, 'utf8');
+    const next = src.replace(/(from\s+|import\s*\(\s*)(['"])(\.\/[^'"?]+\.js)\2/g, (_, pre, q, path) => `${pre}${q}${path}?v=${ver}${q}`);
+    if (next !== src) await writeFile(f, next);
+  }
+  return ver;
+}
+
+/** assets/x.css -> assets/x.css?v=<ver> in href/src attributes. */
+export function withAssetVersion(html, ver) {
+  return html.replace(/((?:href|src)=")(assets\/[^"?#]+)(")/g, `$1$2?v=${ver}$3`);
 }
 
 /** Build many: specs is an array; each lands in `${outRoot}/${name}`. */
