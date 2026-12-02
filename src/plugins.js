@@ -16,7 +16,7 @@ import { esc } from './seo.js';
 
 const require = createRequire(import.meta.url);
 
-export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'resources', 'board', 'share', 'feed'];
+export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'resources', 'board', 'share', 'feed', 'buyaday'];
 
 /** Resolve a site's `plugins` setting to a Set (default: all of them). */
 export function pluginSet(setting) {
@@ -125,6 +125,21 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs } = {})
     slot.sections.push(`<comments-board dn="${esc(s.dn)}" api="${esc(s.api)}" feed${on.has('share') ? ' share' : ''} title="Discussion"></comments-board>`);
     slot.scripts.push('<script type="module" src="assets/comments.js"></script>');
     slot.head.push(`<link rel="alternate" type="application/rss+xml" title="${esc(s.title)} discussion" href="${esc(s.api)}/api/comments/feed?dn=${encodeURIComponent(s.dn)}">`);
+  }
+  if (on.has('buyaday')) {
+    // @profullstack/marketing-widgets: sell holi.days doors, credited to this site.
+    // Offers are baked in (no script needed, crawlers read them); the copied script
+    // refreshes them live so taken doors drop off. An empty feed renders nothing.
+    const mw = await import('@profullstack/marketing-widgets');
+    const html = await mw.buyADayHtml({ ref: s.host, keywords: s.buyadayKeywords || keywordsFor(s), limit: s.buyadayLimit || 3, fetchImpl });
+    if (html.includes('pf-mw-offer')) {
+      const core = await readFile(mw.assetPath.core, 'utf8');
+      const widgets = (await readFile(mw.assetPath.widgets, 'utf8')).replace(/from '\.\/core\.js'/, "from './mw-core.js'");
+      await writeFile(join(out, 'assets', 'mw-core.js'), core);
+      await writeFile(join(out, 'assets', 'mw-widgets.js'), widgets);
+      slot.sections.push(`<section class="stack" aria-label="Buy a day">${html}</section>`);
+      slot.scripts.push('<script type="module" src="assets/mw-widgets.js"></script>');
+    }
   }
   if (on.has('feed')) {
     const f = feeds(s, res);
