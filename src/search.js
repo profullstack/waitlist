@@ -91,6 +91,8 @@ export function normalizeHit(x) {
     channel: str(x.channel, 80),
     author: str(x.author, 160),
     extra: str(x.extra, 80),
+    // pit.world's signed Share link for this hit (its own page there).
+    share: typeof x.share === 'string' && x.share.startsWith('https://pit.world/share?') ? x.share : undefined,
   };
   for (const k of Object.keys(hit)) if (hit[k] === undefined) delete hit[k];
   return hit;
@@ -219,14 +221,26 @@ function fmtDate(h) {
   return /^\d{4}$/.test(h.date) ? h.date : new Date(t).toISOString().slice(0, 10);
 }
 
-function hitHtml(h, tab, v) {
+/** The script that draws pit.world's tools (vote, Summarize, Listen, Share) under every marked result. */
+export const TOOLS_SCRIPT = '<script type="module" src="https://pit.world/widgets.js"></script>';
+
+/**
+ * Marks a result for pit.world's tools (https://pit.world/widgets.js). They work without an
+ * account; signing in with CoinPay (OAuth 2.1) on a pit.world host raises the limits.
+ */
+export function toolAttrs(h, { q = '', tab = 'web', tools = '' } = {}) {
+  return ` data-pit-result data-url="${esc(h.url)}" data-title="${esc(h.title)}" data-host="${esc(h.host)}" data-q="${esc(q)}" data-tab="${esc(tab)}"${h.share ? ` data-share="${esc(h.share)}"` : ''}${tools ? ` data-tools="${esc(tools)}"` : ''}`;
+}
+
+function hitHtml(h, tab, v, q = '') {
   const meta = [h.host, h.author, h.channel, fmtDate(h), h.duration, h.extra].filter(Boolean).map(esc).join(' · ');
-  const voted = v ? ` <span class="badge" title="pit.world votes">▲ ${v.up - v.down}</span>` : '';
+  // Without script the count stands alone; with it, the vote buttons carry the live count.
+  const voted = v ? `<noscript> <span class="badge" title="pit.world votes">▲ ${v.up - v.down}</span></noscript>` : '';
   if (tab === 'images') {
-    return `<li class="card wl-hit wl-hit-image"><a href="${esc(h.url)}" rel="noopener">${h.thumbnail ? `<img src="${esc(h.thumbnail)}" alt="${esc(h.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span>${esc(h.title)}</span></a><small class="muted">${esc(h.host)}</small></li>`;
+    return `<li class="card wl-hit wl-hit-image"${toolAttrs(h, { q, tab, tools: 'vote share' })}><a href="${esc(h.url)}" rel="noopener">${h.thumbnail ? `<img src="${esc(h.thumbnail)}" alt="${esc(h.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span>${esc(h.title)}</span></a><small class="muted">${esc(h.host)}</small></li>`;
   }
   const thumb = h.thumbnail ? `<img class="wl-thumb" src="${esc(h.thumbnail)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="96" height="96">` : '';
-  return `<li class="card wl-hit">${thumb}<div class="stack" data-space="xs"><a href="${esc(h.url)}" rel="noopener"><strong>${esc(h.title)}</strong></a>${voted}<small class="muted">${meta}</small>${h.summary ? `<p>${esc(h.summary)}</p>` : ''}</div></li>`;
+  return `<li class="card wl-hit"${toolAttrs(h, { q, tab })}>${thumb}<div class="stack" data-space="xs" data-pit-tools><a href="${esc(h.url)}" rel="noopener"><strong>${esc(h.title)}</strong></a>${voted}<small class="muted">${meta}</small>${h.summary ? `<p>${esc(h.summary)}</p>` : ''}</div></li>`;
 }
 
 /** The SEO fields of one search page. */
@@ -306,9 +320,11 @@ export function searchPageHtml(s, search, tabId, sort, { chrome }) {
   <nav class="wl-tabs" aria-label="Search tabs"><ul role="list">${tabs}</ul></nav>
   <nav class="wl-sorts" aria-label="Sort"><ul role="list">${sorts}</ul></nav>
   <section aria-labelledby="results" class="stack"><h2 id="results" class="visually-hidden">${esc(tabMeta.label)} results</h2>
-    <ol role="list" class="wl-results${tabId === 'images' ? ' wl-results-images' : ''}">${hits.map((h) => hitHtml(h, tabId, search.votes.get(h.url))).join('')}</ol>
+    <ol role="list" class="wl-results${tabId === 'images' ? ' wl-results-images' : ''}">${hits.map((h) => hitHtml(h, tabId, search.votes.get(h.url), data.query)).join('')}</ol>
+    <p data-pit-account></p>
     <p class="muted">Results from <a href="https://pit.world/search?q=${encodeURIComponent(data.query)}${tabId === 'web' ? '' : `&amp;t=${tabId}`}">pit.world search</a>${data.provider ? ` (${esc(data.provider)})` : ''}, updated ${esc(data.fetchedAt.slice(0, 10))}.</p>
-  </section>`;
+  </section>
+  ${TOOLS_SCRIPT}`;
   return { html: rebase(chrome({ head, body, spec: ps }), up), path: tabPath(tabId, sort), meta: m };
 }
 

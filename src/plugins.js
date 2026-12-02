@@ -131,7 +131,7 @@ export function resourcesHtml(s, res, { comments = false, share = false } = {}) 
   if (!res?.results?.length) return '';
   return `<section class="stack" aria-labelledby="resources"><h2 id="resources">Resources</h2>
     <p class="muted">Useful reading on ${esc(s.title)} while you wait, from <a href="https://pit.world/search?q=${encodeURIComponent(res.query)}">pit.world search</a>.</p>
-    <ul role="list" class="grid" data-columns="2">${res.results.map((r) => `<li class="card stack" data-space="sm"><a href="${esc(r.url)}" rel="noopener"><strong>${esc(r.title)}</strong></a><small class="muted">${esc(r.host)}</small>${r.summary ? `<p>${esc(r.summary)}</p>` : ''}${thread(r)}</li>`).join('')}</ul>
+    <ul role="list" class="grid" data-columns="2">${res.results.map((r) => `<li class="card stack" data-space="sm" data-pit-result data-url="${esc(r.url)}" data-title="${esc(r.title)}" data-host="${esc(r.host)}" data-q="${esc(res.query)}" data-tab="web"><a href="${esc(r.url)}" rel="noopener"><strong>${esc(r.title)}</strong></a><small class="muted">${esc(r.host)}</small>${r.summary ? `<p>${esc(r.summary)}</p>` : ''}${thread(r)}</li>`).join('')}</ul>
   </section>`;
 }
 
@@ -184,6 +184,8 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, search
       : await fetchResources(s, { fetchImpl, cacheDir, maxAgeMs });
     slot.sections.push(resourcesHtml(s, res, { comments: on.has('board'), share: on.has('share') }));
     if (res.results.length) await writeFile(join(out, 'resources.json'), JSON.stringify(res, null, 2) + '\n');
+    // pit.world's own tools under each resource: vote, Summarize, Listen (https://pit.world/widgets.js).
+    if (res.results.length) slot.scripts.push('<script type="module" src="https://pit.world/widgets.js"></script>');
   }
   if (on.has('board')) {
     const dir = dirname(require.resolve('@profullstack/comments'));
