@@ -19,3 +19,14 @@
 /* Looks (neon, matrix, terminal, amber, synthwave, geocities, vaporwave) come from
    @profullstack/css/looks: <html data-look="...">. Only page tweaks live here. */
 [data-look] .waitlist-hero h1 { font-size: clamp(2.2rem, 7vw, 4.5rem); }
+
+/* book: the Profullstack pitch and <book-a-call> (0.6.0) */
+.waitlist-book .waitlist-pitch li { padding-block: 0.25rem; }
+.book-call { border: 1px solid var(--border, currentColor); border-radius: var(--radius, 0.5rem); padding: 1rem; }
+.book-head { display: flex; flex-direction: column; gap: 0.125rem; }
+.book-days, .book-times { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.book-days button, .book-times button { min-width: 5.5rem; }
+.book-nav { display: flex; justify-content: space-between; gap: 0.5rem; }
+.book-call button.link { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; color: inherit; }
+.book-call[data-state="booked"] .cluster { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.waitlist-book, .waitlist-promo { margin-block: 2rem; }

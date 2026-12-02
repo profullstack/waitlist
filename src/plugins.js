@@ -7,6 +7,11 @@
  *
  * A plugin adds HTML to named slots of the page and may write files:
  *   head, hero, cards, sections, scripts.
+ *
+ *   book   the Profullstack pitch and our booking widget (<book-a-call>, OutreachGraph
+ *          calendar, PairUX call). `"booking": {"handle": "chovy"}` picks the calendar.
+ *   promo  "More from the network": sister properties from @profullstack/cross-promo.
+ *          `"promoAudience": "developers"` (or a list) picks who the reader is.
  */
 import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -16,7 +21,7 @@ import { esc } from './seo.js';
 
 const require = createRequire(import.meta.url);
 
-export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'resources', 'board', 'share', 'feed', 'buyaday'];
+export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'resources', 'board', 'share', 'feed', 'buyaday', 'book', 'promo'];
 
 /** Resolve a site's `plugins` setting to a Set (default: all of them). */
 export function pluginSet(setting) {
@@ -141,6 +146,12 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs } = {})
       slot.scripts.push('<script type="module" src="assets/mw-widgets.js"></script>');
     }
   }
+  if (on.has('book')) {
+    await copyFile(join(dirname(new URL(import.meta.url).pathname), 'book.js'), join(out, 'assets', 'book.js'));
+    slot.sections.push(bookHtml(s));
+    slot.scripts.push('<script type="module" src="assets/book.js"></script>');
+  }
+  if (on.has('promo')) slot.sections.push(promoHtml(await fetchPromo(s)));
   if (on.has('feed')) {
     const f = feeds(s, res);
     await writeFile(join(out, 'feed.xml'), f.rss);
@@ -148,4 +159,76 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs } = {})
     slot.head.push(`<link rel="alternate" type="application/rss+xml" title="${esc(s.title)}" href="feed.xml">`, `<link rel="alternate" type="application/feed+json" title="${esc(s.title)}" href="feed.json">`);
   }
   return { slot, resources: res };
+}
+
+// --- book: the Profullstack pitch + our booking widget ------------------------
+
+/** What Profullstack sells, in four lines. Short and true; the source is profullstack.com. */
+export const PITCH = {
+  heading: 'Need something built? Talk to the people who built this.',
+  lead: 'Profullstack is an agentic engineering firm: senior engineers run fleets of AI coding agents on your codebase, and every change ships through review, tests and CI.',
+  lines: [
+    { title: 'Rent hardware', text: 'CPU, GPU and storage without a sales call or a long contract.', href: 'https://r4ck.dev' },
+    { title: 'Cyber security', text: 'Catch attacks on your servers, with fixes shipped as pull requests.', href: 'https://threatcrush.com' },
+    { title: 'Sales', text: 'Turn the people already engaging with you into a pipeline.', href: 'https://outreachgraph.com' },
+    { title: 'Automation', text: 'Hand repeatable work to agents that check their own results.', href: 'https://profullstack.com' },
+  ],
+};
+
+export function bookingFor(s) {
+  const b = s.booking && typeof s.booking === 'object' ? s.booking : {};
+  const handle = String(b.handle || 'chovy');
+  const api = String(b.api || 'https://outreachgraph.com').replace(/\/$/, '');
+  return { handle, api, url: `${api}/calendar/${encodeURIComponent(handle)}` };
+}
+
+const utm = (href, s, campaign) => {
+  try {
+    const u = new URL(href);
+    u.searchParams.set('utm_source', s.host || s.name);
+    u.searchParams.set('utm_medium', 'waitlist');
+    u.searchParams.set('utm_campaign', campaign);
+    return u.toString();
+  } catch {
+    return href;
+  }
+};
+
+export function bookHtml(s) {
+  const b = bookingFor(s);
+  return `<section class="card stack waitlist-book" aria-labelledby="book"><h2 id="book">${esc(PITCH.heading)}</h2>
+    <p>${esc(PITCH.lead)}</p>
+    <ul role="list" class="grid waitlist-pitch" data-columns="2">${PITCH.lines.map((l) => `<li><a href="${esc(utm(l.href, s, 'pitch'))}" rel="noopener"><strong>${esc(l.title)}</strong></a><br><small class="muted">${esc(l.text)}</small></li>`).join('')}</ul>
+    <h3>Book a free 30-minute call</h3>
+    <book-a-call handle="${esc(b.handle)}" api="${esc(b.api)}"><p><a class="button" href="${esc(b.url)}" rel="noopener">Pick a time for a call</a></p></book-a-call>
+  </section>`;
+}
+
+// --- promo: more from the network ------------------------------------------------
+
+/** Who reads this site, for the cross-promo catalog: the spec's own, else by hierarchy. */
+export function audienceFor(s) {
+  if (s.promoAudience) return [].concat(s.promoAudience);
+  const top = String(s.name).split('.')[0];
+  if (top === 'comp' || top === 'sci') return ['developers', 'makers'];
+  if (top === 'news' || top === 'talk') return ['publishers', 'makers'];
+  return ['makers', 'publishers'];
+}
+
+export async function fetchPromo(s, { limit = 6 } = {}) {
+  try {
+    const { promoBlock } = await import('@profullstack/cross-promo');
+    const block = await promoBlock({ site: s.host, audience: audienceFor(s), limit, utm: false });
+    return block.items.map((i) => ({ ...i, href: utm(i.href, s, 'cross-promo') }));
+  } catch (err) {
+    process.emitWarning(`cross-promo skipped for ${s.host}: ${err.message}`);
+    return [];
+  }
+}
+
+export function promoHtml(items) {
+  if (!items?.length) return '';
+  return `<section class="stack waitlist-promo" aria-labelledby="network"><h2 id="network">More from the network</h2>
+    <ul role="list" class="grid" data-columns="3">${items.map((i) => `<li class="card stack" data-space="sm"><a href="${esc(i.href)}" rel="noopener"><strong>${esc(i.name)}</strong></a><p>${esc(i.pitch)}</p></li>`).join('')}</ul>
+  </section>`;
 }

@@ -122,6 +122,8 @@ export function normalize(spec) {
     publisher: spec.publisher === undefined ? { name: 'Profullstack', url: 'https://profullstack.com' } : spec.publisher,
     schema: spec.schema || null,
     audience: spec.audience || '',
+    promoAudience: spec.promoAudience || null,
+    booking: spec.booking && typeof spec.booking === 'object' ? spec.booking : null,
     indexnowKey: spec.indexnowKey || indexNowKey(name),
     updated: spec.updated || new Date().toISOString().slice(0, 10),
   };
