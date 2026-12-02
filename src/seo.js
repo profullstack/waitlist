@@ -168,12 +168,12 @@ export function llmsTxt(s) {
     '',
     `- Status: waitlist (not launched yet)`,
     `- Site: ${s.url}`,
-    s.moshpit ? `- Moshpit name: https://${s.name}` : '',
-    s.audience ? `- Who it is for: ${s.audience}` : '',
-    `- How to join: enter an email at ${s.url} and confirm it, or POST {"email","dn":"${s.dn}"} to ${s.api}/api/waitlist`,
+    s.moshpit ? `- Moshpit name: https://${s.name}` : null,
+    s.audience ? `- Who it is for: ${s.audience}` : null,
+    `- How to join: enter an email at ${s.url} and confirm it, or POST {"email":"you@example.com","dn":"${s.dn}"} to ${s.api}/api/waitlist`,
     `- Waitlist count: ${s.api}/api/waitlist/stats?dn=${encodeURIComponent(s.dn)}`,
     '',
-  ].filter((l, i, a) => l !== '' || a[i - 1] !== '');
+  ].filter((l) => l !== null);
   if (s.points.length) lines.push('## What is coming', '', ...s.points.map((p) => `- ${p}`), '');
   lines.push('## Questions', '');
   for (const f of s.faq) lines.push(`### ${f.q}`, '', f.a, '');
