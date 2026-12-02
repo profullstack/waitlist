@@ -89,3 +89,14 @@ a list per domain in the owner's dashboard, `waitlist.signup` domain webhooks):
 Both send `Access-Control-Allow-Origin: *`.
 
 MIT
+
+## A/B testing the look (0.3)
+
+Every built page runs one experiment by default, `waitlist-look-v1`: the page's own themed
+look (control) against the high converting looks from `@profullstack/css` (`clarity`,
+`split`, `midnight`, `urgency`). A tiny script in `<head>` gives each visitor a sticky id and
+picks their arm before first paint, with the same hash as `@profullstack/abtest`, so the
+page and [CrawlProof](https://crawlproof.com/dashboard/experiments/waitlist-look-v1) agree.
+The page reports one exposure a day; a signup is the conversion. Both go through the
+waitlist API, which holds the CrawlProof token. Stop the experiment with a winner in
+CrawlProof and every page switches to it. Turn it off per site with `"ab": false`.

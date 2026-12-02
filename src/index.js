@@ -42,14 +42,44 @@ export function messageFor(res, email) {
 }
 
 /** POST one signup. Resolves to the API body plus `status`; never throws on HTTP errors. */
-export async function join({ email, dn, ref = null, api = DEFAULT_API, fetchImpl = globalThis.fetch }) {
+/** The page's A/B context set by the head script (window.__wlab), or null. */
+export function abContext() {
+  const a = globalThis.__wlab;
+  return a && a.experiment && a.unit ? { experiment: a.experiment, unit: a.unit } : null;
+}
+
+/**
+ * Report that this visitor saw their arm (once per day per experiment), and adopt a
+ * winner when the experiment has been stopped with one.
+ */
+export async function reportExposure({ api = DEFAULT_API, dn, fetchImpl = globalThis.fetch, storage = globalThis.localStorage } = {}) {
+  const a = globalThis.__wlab;
+  if (!a || a.winner) return null;
+  try {
+    const st = await fetchImpl(new URL(`/api/waitlist/ab?experiment=${encodeURIComponent(a.experiment)}`, api).href).then((r) => (r.ok ? r.json() : null));
+    if (st && st.status === 'stopped' && st.winner) {
+      storage?.setItem(`wl-winner:${a.experiment}`, st.winner);
+      if (globalThis.document) document.documentElement.dataset.look = st.winner === 'themed' ? a.themed : st.winner;
+      return { winner: st.winner };
+    }
+    const key = `wl-exposed:${a.experiment}:${new Date().toISOString().slice(0, 10)}`;
+    if (storage?.getItem(key)) return { already: true };
+    await fetchImpl(new URL('/api/waitlist/ab', api).href, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ experiment: a.experiment, unit: a.unit, dn }) });
+    storage?.setItem(key, '1');
+    return { exposed: a.arm };
+  } catch {
+    return null;
+  }
+}
+
+export async function join({ email, dn, ref = null, api = DEFAULT_API, fetchImpl = globalThis.fetch, ab = abContext() }) {
   const clean = cleanEmail(email);
   if (!clean) return { ok: false, status: 400, error: "That doesn't look like an email." };
   try {
     const res = await fetchImpl(new URL('/api/waitlist', api).href, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: clean, dn, ref }),
+      body: JSON.stringify(ab ? { email: clean, dn, ref, ab } : { email: clean, dn, ref }),
     });
     const body = await res.json().catch(() => ({}));
     return { ...body, ok: Boolean(res.ok && body.ok), status: res.status };
@@ -79,6 +109,7 @@ export class WaitlistForm extends HTMLElementBase {
   connectedCallback() {
     if (this.dataset.ready) return;
     this.dataset.ready = '1';
+    reportExposure({ api: this.getAttribute('api') || DEFAULT_API, dn: this.getAttribute('dn') || location.hostname });
     const id = `wl-${Math.random().toString(36).slice(2, 8)}`;
     this.innerHTML = `
       <form class="stack waitlist-form" novalidate>
