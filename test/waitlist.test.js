@@ -146,6 +146,7 @@ test('llms.txt, robots.txt and sitemap.xml describe the site for answer engines'
   assert.match(llms, /Status: waitlist/);
   assert.match(llms, /How to join: .*https:\/\/moshcoding\.com\/api\/waitlist/);
   assert.match(llms, /- Weekly boxes/);
+  assert.doesNotMatch(llms, /^- .*\n\n- How to join/m, 'no blank line inside the facts list');
   const robots = robotsTxt(s);
   for (const b of ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended']) assert.match(robots, new RegExp(`User-agent: ${b}`));
   assert.doesNotMatch(robots, /Disallow/);
