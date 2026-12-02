@@ -19,8 +19,36 @@ const here = dirname(fileURLToPath(import.meta.url));
 /** The crawlproof project every Moshpit landing and parked page reports to. */
 export const MOSHPIT_STATS_SITE = '2cbffe9d-1b6e-43f0-85f3-3cadee132048';
 
-/** Every look @profullstack/css/looks ships. */
-export const LOOKS = ['neon', 'matrix', 'terminal', 'amber', 'synthwave', 'geocities', 'vaporwave'];
+/**
+ * The default A/B test: the page's themed look (control) against the high
+ * converting looks from @profullstack/css, recorded in CrawlProof through the
+ * waitlist API (moshcoding.com /api/waitlist/ab). Pass `ab: false` to turn it off.
+ */
+export const DEFAULT_AB = { experiment: 'waitlist-look-v1', arms: ['themed', 'clarity', 'split', 'midnight', 'urgency'] };
+
+/**
+ * Runs in <head> before first paint: a sticky visitor id, the arm from the same
+ * cyrb53 hash as @profullstack/abtest's assignArm (equal weights), or a declared
+ * winner. Sets data-look and window.__wlab. Tiny and dependency-free on purpose.
+ */
+export function abHeadScript(ab, themed) {
+  const cfg = JSON.stringify({ e: ab.experiment, a: ab.arms, t: themed }).replace(/</g, '\\u003c');
+  return `<script>(function(c){try{var L=localStorage,u=L.getItem("wl-unit");if(!u){u=Array.from(crypto.getRandomValues(new Uint8Array(12)),function(b){return(b%36).toString(36)}).join("");L.setItem("wl-unit",u)}
+function h(s){var a=3735928559,b=1103547991;for(var i=0;i<s.length;i++){var k=s.charCodeAt(i);a=Math.imul(a^k,2654435761);b=Math.imul(b^k,1597334677)}a=Math.imul(a^a>>>16,2246822507);a^=Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507);b^=Math.imul(a^a>>>13,3266489909);return 4294967296*(2097151&b)+(a>>>0)}
+var w=L.getItem("wl-winner:"+c.e),arm=w&&c.a.indexOf(w)>=0?w:c.a[Math.floor(h(c.e+"\\0"+u)/Math.pow(2,53)*c.a.length)],d=document.documentElement;
+d.dataset.look=arm==="themed"?c.t:arm;d.dataset.abArm=arm;window.__wlab={experiment:c.e,unit:u,arm:arm,themed:c.t,winner:!!w}}catch(x){}})(${cfg});</script>`;
+}
+
+/** Every look @profullstack/css/looks ships (0.6). */
+export const LOOKS = [
+  'neon', 'matrix', 'terminal', 'amber', 'synthwave', 'geocities', 'vaporwave',
+  'prodigy', 'aol', 'compuserve', 'bbs', 'minitel',
+  'editorial', 'swiss', 'brutalist', 'glass', 'bento',
+  'clarity', 'split', 'midnight', 'urgency',
+  'whitecube', 'darkroom', 'polaroid', 'storefront', 'boutique', 'market',
+];
+/** Looks a name can get by default (its themed look); the high converting ones belong to the A/B test. */
+const THEMED = ['neon', 'matrix', 'terminal', 'amber', 'synthwave', 'geocities', 'vaporwave', 'prodigy', 'aol', 'compuserve', 'bbs', 'minitel', 'editorial', 'swiss', 'brutalist', 'glass', 'bento'];
 
 /**
  * A look that fits the name when none is given: newsgroup hierarchies get their
@@ -29,14 +57,14 @@ export const LOOKS = ['neon', 'matrix', 'terminal', 'amber', 'synthwave', 'geoci
  */
 export function lookFor(name) {
   const first = name.split('.')[0];
-  const byPrefix = { comp: 'terminal', news: 'amber', alt: 'geocities', sci: 'matrix', rec: 'synthwave', soc: 'vaporwave', talk: 'neon', misc: 'amber' };
+  const byPrefix = { comp: 'terminal', news: 'compuserve', alt: 'geocities', sci: 'matrix', rec: 'synthwave', soc: 'aol', talk: 'bbs', misc: 'prodigy' };
   if (byPrefix[first]) return byPrefix[first];
   const ending = name.split('.').pop();
-  const byEnding = { cli: 'terminal', pit: 'terminal', dns: 'terminal', v6: 'terminal', onions: 'matrix', agent: 'matrix', desktop: 'vaporwave', politics: 'neon', lobby: 'amber', whatever: 'geocities', yeah: 'synthwave', rank: 'neon' };
+  const byEnding = { cli: 'terminal', pit: 'terminal', dns: 'terminal', v6: 'amber', onions: 'matrix', agent: 'matrix', desktop: 'vaporwave', politics: 'editorial', lobby: 'swiss', whatever: 'geocities', yeah: 'synthwave', rank: 'glass', station: 'minitel', indie: 'bento', gambling: 'brutalist' };
   if (byEnding[ending]) return byEnding[ending];
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return LOOKS[h % LOOKS.length];
+  return THEMED[h % THEMED.length];
 }
 
 /** A Moshpit name (label.ending, no dot-TLD of the old internet) -> its pit.world relay host. */
@@ -79,6 +107,7 @@ export function normalize(spec) {
     look: LOOKS.includes(spec.look) ? spec.look : lookFor(name),
     marquee: spec.marquee || `Welcome to ${name}! You are visitor #000${(name.length * 7919) % 9000 + 1000}. Sign the waitlist below!`,
     crawlproof: spec.crawlproof === undefined ? (moshpit ? MOSHPIT_STATS_SITE : null) : spec.crawlproof,
+    ab: spec.ab === false ? null : { ...DEFAULT_AB, ...(spec.ab || {}) },
     lang: spec.lang || 'en',
     locale: spec.locale || 'en_US',
     siteName: spec.siteName || spec.title || name,
@@ -113,6 +142,7 @@ export function pageHtml(s, { footers = '', noindex = false } = {}) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${s.ab ? abHeadScript(s.ab, s.look) : ''}
 ${headTags(s, { noindex })}
 <link rel="stylesheet" href="assets/profullstack.css">
 <link rel="stylesheet" href="assets/looks.css">

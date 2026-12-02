@@ -189,3 +189,43 @@ test('pingIndexNow posts host, key and URLs and never throws', async () => {
   const down = await pingIndexNow([s], { fetchImpl: async () => { throw new Error('offline'); } });
   assert.equal(down[0].status, 0);
 });
+
+test('head script picks the same arm as @profullstack/abtest assignArm', async () => {
+  const { assignArm } = await import('@profullstack/abtest');
+  const { abHeadScript, DEFAULT_AB } = await import('../src/build.js');
+  const body = abHeadScript(DEFAULT_AB, 'geocities').replace(/^<script>/, '').replace(/<\/script>$/, '');
+  for (const unit of ['abc123def456', 'zzzzzzzzzzzz', 'q1w2e3r4t5y6', 'unit_0000001', 'x9y8z7w6v5u4']) {
+    const store = new Map([['wl-unit', unit]]);
+    const g = { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
+    const doc = { documentElement: { dataset: {} } };
+    new Function('localStorage', 'crypto', 'document', 'window', body)(g.localStorage, globalThis.crypto, doc, g);
+    assert.equal(g.__wlab.arm, assignArm(DEFAULT_AB.experiment, unit, DEFAULT_AB.arms), unit);
+    assert.equal(doc.documentElement.dataset.look, g.__wlab.arm === 'themed' ? 'geocities' : g.__wlab.arm);
+  }
+});
+
+test('a stored winner wins', async () => {
+  const { abHeadScript, DEFAULT_AB } = await import('../src/build.js');
+  const body = abHeadScript(DEFAULT_AB, 'terminal').replace(/^<script>/, '').replace(/<\/script>$/, '');
+  const store = new Map([['wl-unit', 'abc123def456'], ['wl-winner:waitlist-look-v1', 'clarity']]);
+  const g = { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
+  const doc = { documentElement: { dataset: {} } };
+  new Function('localStorage', 'crypto', 'document', 'window', body)(g.localStorage, globalThis.crypto, doc, g);
+  assert.equal(doc.documentElement.dataset.look, 'clarity');
+  assert.equal(g.__wlab.winner, true);
+});
+
+test('join sends the ab context with the signup', async () => {
+  const { join } = await import('../src/index.js');
+  let sent;
+  const fetchImpl = async (u, init) => { sent = JSON.parse(init.body); return { ok: true, status: 200, json: async () => ({ ok: true }) }; };
+  await join({ email: 'a@b.co', dn: 'x.y', fetchImpl, ab: { experiment: 'waitlist-look-v1', unit: 'abc123def456' } });
+  assert.deepEqual(sent.ab, { experiment: 'waitlist-look-v1', unit: 'abc123def456' });
+});
+
+test('new looks: newsgroup hierarchies map to walled gardens', async () => {
+  const { lookFor } = await import('../src/build.js');
+  assert.equal(lookFor('news.admin'), 'compuserve');
+  assert.equal(lookFor('soc.history'), 'aol');
+  assert.equal(lookFor('talk.bizarre'), 'bbs');
+});
