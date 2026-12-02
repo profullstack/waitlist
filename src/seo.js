@@ -109,7 +109,14 @@ export function headTags(s, { noindex = false } = {}) {
     `<link rel="icon" href="assets/icon.svg" type="image/svg+xml">`,
     `<link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">`,
     `<link rel="apple-touch-icon" href="assets/icon-180.png">`,
-    `<link rel="alternate" type="text/plain" href="${esc(s.url)}llms.txt" title="llms.txt">`,
+    `<link rel="alternate" type="text/plain" href="${esc(s.siteUrl || s.url)}llms.txt" title="llms.txt">`,
+    `<link rel="manifest" href="site.webmanifest">`,
+    `<link rel="search" type="application/opensearchdescription+xml" href="opensearch.xml" title="${esc(s.title)}">`,
+    `<meta name="application-name" content="${esc(s.title)}">`,
+    `<meta name="apple-mobile-web-app-title" content="${esc(s.title)}">`,
+    `<meta name="mobile-web-app-capable" content="yes">`,
+    `<meta name="apple-mobile-web-app-capable" content="yes">`,
+    `<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">`,
     `<meta property="og:type" content="website">`,
     `<meta property="og:site_name" content="${esc(s.siteName)}">`,
     `<meta property="og:locale" content="${esc(s.locale)}">`,
@@ -161,7 +168,7 @@ export function faqHtml(s, { comments = false } = {}) {
 }
 
 /** llms.txt (llmstxt.org): what it is, who it's for, status, how to join. */
-export function llmsTxt(s) {
+export function llmsTxt(s, { extra = '' } = {}) {
   const lines = [
     `# ${s.title}`,
     '',
@@ -178,7 +185,9 @@ export function llmsTxt(s) {
   if (s.points.length) lines.push('## What is coming', '', ...s.points.map((p) => `- ${p}`), '');
   lines.push('## Questions', '');
   for (const f of s.faq) lines.push(`### ${f.q}`, '', f.a, '');
-  lines.push('## Links', '', `- [Home](${s.url}): the waitlist page`, `- [Sitemap](${s.url}sitemap.xml)`);
+  if (extra) lines.push(extra);
+  lines.push('## Links', '', `- [Home](${s.url}): the waitlist page`, `- [Sitemap](${s.url}sitemap.xml)`, `- [Web app manifest](${s.url}site.webmanifest)`);
+  if (extra) lines.push(`- [Search results as JSON](${s.url}search.json)`);
   if (s.moshpit) lines.push(`- [pit.world directory](https://pit.world/directory): other Moshpit names`);
   return lines.join('\n') + '\n';
 }
@@ -194,8 +203,10 @@ export function robotsTxt(s) {
   return `# ${s.title}: crawlers and AI answer engines welcome.\n${AI_CRAWLERS.map((b) => `User-agent: ${b}`).join('\n')}\nAllow: /\n\nUser-agent: *\nAllow: /\n\nSitemap: ${s.url}sitemap.xml\n`;
 }
 
-export function sitemapXml(s) {
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n  <url><loc>${esc(s.url)}</loc><lastmod>${s.updated}</lastmod><changefreq>weekly</changefreq><image:image><image:loc>${esc(s.image)}</image:loc></image:image></url>\n</urlset>\n`;
+/** sitemap.xml: the home page, then `extra` pages ({ url, lastmod, image, changefreq }). */
+export function sitemapXml(s, extra = []) {
+  const url = (u) => `  <url><loc>${esc(u.url)}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.changefreq || 'weekly'}</changefreq>${u.image ? `<image:image><image:loc>${esc(u.image)}</image:loc></image:image>` : ''}</url>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${[{ url: s.url, lastmod: s.updated, image: s.image }, ...extra].map(url).join('')}</urlset>\n`;
 }
 
 /** A stable IndexNow key for a name (hex, 32 chars); override with spec.indexnowKey. */
@@ -212,7 +223,7 @@ export async function pingIndexNow(sites, { fetchImpl = globalThis.fetch, endpoi
       const res = await fetchImpl(endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/json; charset=utf-8' },
-        body: JSON.stringify({ host, key: s.indexnowKey, keyLocation: `${s.url}${s.indexnowKey}.txt`, urlList: [s.url, `${s.url}llms.txt`] }),
+        body: JSON.stringify({ host, key: s.indexnowKey, keyLocation: `${s.url}${s.indexnowKey}.txt`, urlList: [s.url, `${s.url}llms.txt`, ...(s.extraUrls || [])].slice(0, 100) }),
       });
       results.push({ host, status: res.status });
     } catch (err) {

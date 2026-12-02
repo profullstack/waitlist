@@ -4,6 +4,10 @@
  */
 import { mkdir, writeFile, copyFile, readFile, readdir } from 'node:fs/promises';
 import { pluginSet, keywordsFor, runPlugins, baseSlot } from './plugins.js';
+import {
+  TABS, SORTS, tabPath, searchPageHtml, searchPageMeta, searchJson, searchLlms, manifestJson,
+  openSearchXml, serviceWorker, maskableIconSvg,
+} from './search.js';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
@@ -135,8 +139,47 @@ export function normalize(spec) {
   if (!s.plugins.has('ab')) s.ab = null;
   if (!s.keywords.length) s.keywords = keywordsFor(s);
   s.resourcesQuery = spec.resourcesQuery || '';
+  s.searchQuery = spec.searchQuery || '';
+  s.pwa = spec.pwa !== false;
   s.faq = Array.isArray(spec.faq) && spec.faq.length ? spec.faq.map((f) => ({ q: f.q ?? f.question, a: f.a ?? f.answer })) : d.faq;
   return s;
+}
+
+/**
+ * The page shell every page shares: look, A/B script, stylesheets, marquee,
+ * footers, scripts and the crawlproof tag. `head` is the page's own SEO head;
+ * `main` the inside of <main>.
+ */
+export function shellHtml(s, { head, main, footers = '', slot = baseSlot(s) }) {
+  return `<!doctype html>
+<html lang="${esc(s.lang)}" data-theme="${esc(s.theme)}" data-look="${esc(s.look)}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${s.ab ? abHeadScript(s.ab, s.look) : ''}
+${head}
+<link rel="stylesheet" href="assets/profullstack.css">
+<link rel="stylesheet" href="assets/looks.css">
+<link rel="stylesheet" href="assets/charts.css">
+<link rel="stylesheet" href="assets/waitlist.css">
+${slot.head.join('\n')}
+</head>
+<body class="waitlist-page">
+<div data-look-marquee aria-hidden="true"><span>${esc(s.marquee)}</span></div>
+<main class="container">
+  ${main}
+  <p class="waitlist-meta">${s.moshpit ? `Also at <a href="${esc(s.nativeUrl)}">${esc(s.nativeUrl.replace(/\/$/, ''))}</a> on the Moshpit. ` : ''}One email when it opens, nothing else. Hosted on <a href="https://c0mpute.com/hosting">c0mpute</a>.</p>
+</main>
+<footer class="site-footer container"><p class="waitlist-meta">${esc(s.title)} · <a href="llms.txt">llms.txt</a>${s.searchLive ? ' · <a href="search/">search</a>' : ''}${s.moshpit ? ' · <a href="https://pit.world/directory">pit.world directory</a>' : ''}</p></footer>
+${footers}
+<script src="assets/charts.global.js"></script>
+<script type="module" src="assets/waitlist.js"></script>
+${slot.scripts.join('\n')}
+${s.pwa ? '<script>if("serviceWorker"in navigator){var m=document.querySelector(\'link[rel="manifest"]\');if(m)navigator.serviceWorker.register(new URL("sw.js",m.href)).catch(function(){})}</script>' : ''}
+${s.crawlproof ? `<script defer data-site="${esc(s.crawlproof)}" src="https://crawlproof.com/stats.js"></script>` : ''}
+</body>
+</html>
+`;
 }
 
 /** The page HTML. `footers` is pre-rendered HTML (webring row, pit.world footer) placed last. */
@@ -145,24 +188,7 @@ export function pageHtml(s, { footers = '', noindex = false, slot = baseSlot(s) 
     ? `<section class="stack" aria-labelledby="what"><h2 id="what">What's coming</h2><ul class="waitlist-points">${s.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></section>`
     : '';
   const about = s.about ? `<p>${esc(s.about)}</p>` : '';
-  return `<!doctype html>
-<html lang="${esc(s.lang)}" data-theme="${esc(s.theme)}" data-look="${esc(s.look)}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-${s.ab ? abHeadScript(s.ab, s.look) : ''}
-${headTags(s, { noindex })}
-<link rel="stylesheet" href="assets/profullstack.css">
-<link rel="stylesheet" href="assets/looks.css">
-<link rel="stylesheet" href="assets/charts.css">
-<link rel="stylesheet" href="assets/waitlist.css">
-${jsonLdTag(s)}
-${slot.head.join('\n')}
-</head>
-<body class="waitlist-page">
-<div data-look-marquee aria-hidden="true"><span>${esc(s.marquee)}</span></div>
-<main class="container">
-  <header class="waitlist-hero stack" data-space="lg">
+  const main = `<header class="waitlist-hero stack" data-space="lg">
     <p class="waitlist-kicker"><span class="badge">${esc(s.kicker)}</span></p>
     <h1>${esc(s.title)}</h1>
     <p class="waitlist-tagline">${esc(s.tagline)}</p>
@@ -175,18 +201,8 @@ ${slot.head.join('\n')}
     ${slot.cards.join('\n')}
   </div>
   ${s.plugins.has('faq') ? faqHtml(s, { comments: s.plugins.has('board') }) : ''}
-  ${slot.sections.join('\n')}
-  <p class="waitlist-meta">${s.moshpit ? `Also at <a href="${esc(s.nativeUrl)}">${esc(s.nativeUrl.replace(/\/$/, ''))}</a> on the Moshpit. ` : ''}One email when it opens, nothing else. Hosted on <a href="https://c0mpute.com/hosting">c0mpute</a>.</p>
-</main>
-<footer class="site-footer container"><p class="waitlist-meta">${esc(s.title)} · <a href="llms.txt">llms.txt</a>${s.moshpit ? ' · <a href="https://pit.world/directory">pit.world directory</a>' : ''}</p></footer>
-${footers}
-<script src="assets/charts.global.js"></script>
-<script type="module" src="assets/waitlist.js"></script>
-${slot.scripts.join('\n')}
-${s.crawlproof ? `<script defer data-site="${esc(s.crawlproof)}" src="https://crawlproof.com/stats.js"></script>` : ''}
-</body>
-</html>
-`;
+  ${slot.sections.join('\n')}`;
+  return shellHtml(s, { head: `${headTags(s, { noindex })}\n${jsonLdTag(s)}`, main, footers, slot });
 }
 
 /** Square icon in the look's colors (takes a normalized spec or a bare name). */
@@ -218,7 +234,7 @@ export async function renderFooters(s, { fetchImpl = globalThis.fetch } = {}) {
  * Write the site for one spec into `out`. Returns the normalized spec.
  * `images: false` skips the PNG renders (og.png, icons), e.g. where @resvg/resvg-js cannot load.
  */
-export async function buildSite(spec, out, { footers = true, images = true, fetchImpl, cacheDir = null, maxAgeMs } = {}) {
+export async function buildSite(spec, out, { footers = true, images = true, fetchImpl, cacheDir = null, maxAgeMs, searchOpts = {} } = {}) {
   const s = normalize(spec);
   await mkdir(join(out, 'assets'), { recursive: true });
   await mkdir(join(out, '.well-known'), { recursive: true });
@@ -237,20 +253,57 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
     await writeFile(join(out, 'og.png'), await svgToPng(og));
     await writeFile(join(out, 'assets', 'icon-192.png'), await svgToPng(icon, { width: 192 }));
     await writeFile(join(out, 'assets', 'icon-180.png'), await svgToPng(icon, { width: 180 }));
+    await writeFile(join(out, 'assets', 'icon-512.png'), await svgToPng(icon, { width: 512 }));
+    await writeFile(join(out, 'assets', 'icon-maskable-512.png'), await svgToPng(maskableIconSvg(s), { width: 512 }));
   }
   const foot = footers ? await renderFooters(s, { fetchImpl }) : '';
-  const { slot } = await runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs });
+  const { slot, search } = await runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, searchOpts });
+  s.searchLive = Boolean(search?.live?.length);
   // Assets are cached by browsers and gateways (max-age 1 h), so a page must name the
   // exact build of every script and stylesheet it needs, or a new page runs old code.
   const ver = await versionAssets(out);
   await writeFile(join(out, 'index.html'), withAssetVersion(pageHtml(s, { footers: foot, slot }), ver));
   await writeFile(join(out, '404.html'), withAssetVersion(pageHtml(s, { footers: foot, noindex: true, slot }), ver));
+  const pages = s.searchLive ? await writeSearch(s, search, out, { footers: foot, slot, ver, images }) : [];
+  s.extraUrls = pages.map((p) => p.url);
+  await writeFile(join(out, 'site.webmanifest'), manifestJson(s, s.searchLive ? search : null));
+  await writeFile(join(out, 'opensearch.xml'), openSearchXml(s));
+  if (s.pwa) await writeFile(join(out, 'sw.js'), serviceWorker(ver));
   await writeFile(join(out, 'robots.txt'), robotsTxt(s));
-  await writeFile(join(out, 'sitemap.xml'), sitemapXml(s));
-  await writeFile(join(out, 'llms.txt'), llmsTxt(s));
+  await writeFile(join(out, 'sitemap.xml'), sitemapXml(s, pages));
+  await writeFile(join(out, 'llms.txt'), llmsTxt(s, { extra: s.searchLive ? searchLlms(s, search) : '' }));
   await writeFile(join(out, `${s.indexnowKey}.txt`), `${s.indexnowKey}\n`);
   await writeFile(join(out, '.well-known', 'openwebring.json'), JSON.stringify({ name: s.title, url: s.url, ring: 'profullstack', description: s.tagline }, null, 2) + '\n');
   return s;
+}
+
+/**
+ * Write the static search pages: one per tab that has results, times each sort,
+ * plus an Open Graph card per tab and search.json. Returns the sitemap entries
+ * (the recommended view of each tab; the sorted views point their canonical at it).
+ */
+async function writeSearch(s, search, out, { footers, slot, ver, images }) {
+  const pages = [];
+  // The waitlist form rides along on every search page; the home page's own sections do not.
+  const pageSlot = { ...slot, cards: [], sections: [] };
+  for (const t of search.live) {
+    const data = search.tabs[t.id];
+    for (const sort of SORTS) {
+      const { html, path } = searchPageHtml(s, search, t.id, sort.id, {
+        chrome: ({ head, body, spec }) => withAssetVersion(shellHtml(spec, { head, main: `${body}\n<section class="card stack" aria-label="Waitlist"><h2>Get ${esc(s.title)} when it opens</h2>${slot.hero.join('\n')}</section>`, footers, slot: pageSlot }), ver),
+      });
+      await mkdir(join(out, path), { recursive: true });
+      await writeFile(join(out, path, 'index.html'), html);
+    }
+    const m = searchPageMeta(s, t.id, data);
+    if (images) {
+      const card = ogSvg({ ...s, kicker: `Search · ${t.label}`, title: s.title, tagline: `${t.label}: ${data.query}`, button: 'Browse the results' });
+      await writeFile(join(out, tabPath(t.id), 'og.png'), await svgToPng(card));
+    }
+    pages.push({ url: m.url, lastmod: data.fetchedAt.slice(0, 10), image: m.image, changefreq: 'daily' });
+  }
+  await writeFile(join(out, 'search.json'), searchJson(s, search));
+  return pages;
 }
 
 /** A short hash of everything in assets/; module imports between assets carry it too. */
@@ -271,7 +324,7 @@ export async function versionAssets(out) {
 
 /** assets/x.css -> assets/x.css?v=<ver> in href/src attributes. */
 export function withAssetVersion(html, ver) {
-  return html.replace(/((?:href|src)=")(assets\/[^"?#]+)(")/g, `$1$2?v=${ver}$3`);
+  return html.replace(/((?:href|src)=")((?:\.\.\/)*assets\/[^"?#]+)(")/g, `$1$2?v=${ver}$3`);
 }
 
 /** Build many: specs is an array; each lands in `${outRoot}/${name}`. */
