@@ -171,7 +171,7 @@ ${slot.head.join('\n')}
     ${points ? `<div class="card">${points}</div>` : ''}
     ${slot.cards.join('\n')}
   </div>
-  ${s.plugins.has('faq') ? faqHtml(s) : ''}
+  ${s.plugins.has('faq') ? faqHtml(s, { comments: s.plugins.has('board') }) : ''}
   ${slot.sections.join('\n')}
   <p class="waitlist-meta">${s.moshpit ? `Also at <a href="${esc(s.nativeUrl)}">${esc(s.nativeUrl.replace(/\/$/, ''))}</a> on the Moshpit. ` : ''}One email when it opens, nothing else. Hosted on <a href="https://c0mpute.com/hosting">c0mpute</a>.</p>
 </main>
@@ -215,7 +215,7 @@ export async function renderFooters(s, { fetchImpl = globalThis.fetch } = {}) {
  * Write the site for one spec into `out`. Returns the normalized spec.
  * `images: false` skips the PNG renders (og.png, icons), e.g. where @resvg/resvg-js cannot load.
  */
-export async function buildSite(spec, out, { footers = true, images = true, fetchImpl, cacheDir = null } = {}) {
+export async function buildSite(spec, out, { footers = true, images = true, fetchImpl, cacheDir = null, maxAgeMs } = {}) {
   const s = normalize(spec);
   await mkdir(join(out, 'assets'), { recursive: true });
   await mkdir(join(out, '.well-known'), { recursive: true });
@@ -236,7 +236,7 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
     await writeFile(join(out, 'assets', 'icon-180.png'), await svgToPng(icon, { width: 180 }));
   }
   const foot = footers ? await renderFooters(s, { fetchImpl }) : '';
-  const { slot } = await runPlugins(s, out, { fetchImpl, cacheDir });
+  const { slot } = await runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs });
   await writeFile(join(out, 'index.html'), pageHtml(s, { footers: foot, slot }));
   await writeFile(join(out, '404.html'), pageHtml(s, { footers: foot, noindex: true, slot }));
   await writeFile(join(out, 'robots.txt'), robotsTxt(s));
