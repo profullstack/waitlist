@@ -30,3 +30,19 @@
 .book-call button.link { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; color: inherit; }
 .book-call[data-state="booked"] .cluster { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
 .waitlist-book, .waitlist-promo { margin-block: 2rem; }
+/* search plugin: tabs, sorts and result cards, in whatever look the page wears */
+.wl-tabs ul, ul.wl-tabs, .wl-sorts ul { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: 0; }
+.wl-tabs a, .wl-sorts a { display: inline-block; padding: .3rem .7rem; background: var(--pf-color-surface, Canvas); border: 1px solid var(--pf-color-border, currentColor); border-radius: 999px; text-decoration: none; }
+.wl-tabs a[aria-current="page"], .wl-sorts a[aria-current="page"] { background: var(--pf-color-primary); color: var(--pf-color-on-primary); font-weight: 700; }
+.wl-tabs small { opacity: .7; }
+.wl-sorts { margin-block: .5rem 1rem; font-size: .9em; }
+.wl-results { list-style: none; padding: 0; display: grid; gap: .8rem; }
+.wl-hit { display: flex; gap: .9rem; align-items: flex-start; }
+.wl-hit p { margin: 0; }
+.wl-thumb { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; flex: none; }
+.wl-results-images { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.wl-hit-image { display: grid; gap: .4rem; }
+.wl-hit-image img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
+.wl-search .field-group { display: flex; gap: .4rem; }
+.wl-search input[type="search"] { flex: 1; min-width: 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

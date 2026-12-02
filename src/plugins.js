@@ -18,10 +18,11 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { esc } from './seo.js';
+import { fetchSearch, searchCardHtml } from './search.js';
 
 const require = createRequire(import.meta.url);
 
-export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'resources', 'board', 'share', 'feed', 'buyaday', 'book', 'promo'];
+export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'board', 'share', 'feed', 'buyaday', 'book', 'promo'];
 
 /** Resolve a site's `plugins` setting to a Set (default: all of them). */
 export function pluginSet(setting) {
@@ -114,12 +115,21 @@ export function baseSlot(s) {
 }
 
 /** Everything the plugins add to one page: { head, hero, cards, sections, scripts } and files to write. */
-export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs } = {}) {
+export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, searchOpts = {} } = {}) {
   const on = s.plugins;
   const slot = baseSlot(s);
   let res = null;
+  let search = null;
+  if (on.has('search')) {
+    search = await fetchSearch(s, { ...(fetchImpl ? { fetchImpl } : {}), cacheDir, ...(maxAgeMs ? { maxAgeMs } : {}), ...searchOpts });
+    slot.cards.push(searchCardHtml(s, search));
+  }
   if (on.has('resources')) {
-    res = await fetchResources(s, { fetchImpl, cacheDir, maxAgeMs });
+    const web = search?.tabs?.web;
+    // The All tab already searched the same words: reuse it instead of searching again.
+    res = web?.results?.length && !s.resourcesQuery
+      ? { query: web.query, fetchedAt: web.fetchedAt, results: web.results.slice(0, 8).map((r) => ({ url: r.url, title: r.title, summary: r.summary || '', host: r.host })) }
+      : await fetchResources(s, { fetchImpl, cacheDir, maxAgeMs });
     slot.sections.push(resourcesHtml(s, res, { comments: on.has('board'), share: on.has('share') }));
     if (res.results.length) await writeFile(join(out, 'resources.json'), JSON.stringify(res, null, 2) + '\n');
   }
@@ -158,7 +168,7 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs } = {})
     await writeFile(join(out, 'feed.json'), f.json);
     slot.head.push(`<link rel="alternate" type="application/rss+xml" title="${esc(s.title)}" href="feed.xml">`, `<link rel="alternate" type="application/feed+json" title="${esc(s.title)}" href="feed.json">`);
   }
-  return { slot, resources: res };
+  return { slot, resources: res, search };
 }
 
 // --- book: the Profullstack pitch + our booking widget ------------------------

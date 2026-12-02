@@ -90,6 +90,21 @@ Both send `Access-Control-Allow-Origin: *`.
 
 MIT
 
+## Installable (PWA) and search pages (0.8)
+
+Every site ships `site.webmanifest` (icons 192/512 + maskable, the search tabs as shortcuts),
+`sw.js` (pages network-first with an offline copy, assets stale-while-revalidate; turn off
+with `"pwa": false`), `opensearch.xml`, and the `search` plugin's static result pages.
+
+Trending = (1 + net pit.world votes + a rank bonus) / (age in days + 2)^1.2; Recent = newest
+first; Recommended = pit.world's own order. Search results are cached per (query, tab) in
+`--cache`: daily for News/Videos/Live/Podcasts/Blogs/Social/All, weekly for the rest. The CLI
+spaces searches `--search-gap-ms` apart (default 3100, under pit.world's 20/min per-IP limit),
+so a first build of many sites takes about 45 s per site; later builds mostly hit the cache.
+
+Analytics: `crawlproof` per site in `sites.json` sets that site's own CrawlProof id on every
+page (home and search); without it Moshpit names report to the shared Moshpit project.
+
 ## A/B testing the look (0.3)
 
 Every built page runs one experiment by default, `waitlist-look-v1`: the page's own themed
@@ -112,6 +127,7 @@ Every page showcases all plugins by default. Pick per site in `sites.json`:
 | `stats` | who's waiting: a count and a signup chart |
 | `ab` | the look A/B test (see above) |
 | `faq` | visible questions and answers (the FAQPage JSON-LD stays) |
+| `search` | every pit.world search tab (All, News, Videos, Live, Images, Music, Podcasts, Blogs, Social, Books, Scholar, Shopping, Places, MCPs) rendered at build time as static pages in the site's look: `/search/`, `/search/<tab>/`, plus `recent/` and `trending/` sorts. Each page has its own title, description, canonical, og.png, JSON-LD (CollectionPage + ItemList + BreadcrumbList) and is listed in `sitemap.xml`, `llms.txt` and `search.json`. Empty tabs get no page. Query: `searchQuery` per site, else three strong keywords |
 | `resources` | useful reading from our own search: `pit.world/api/search?q=<keywords>` at build time, cached in `--cache` (default `.waitlist-cache`), shown with summaries, saved as `resources.json` |
 | `board` | WWWThreads-style posts and replies, plus a compact thread on every resource and FAQ answer ([@profullstack/comments](https://www.npmjs.com/package/@profullstack/comments)); reading is open, posting needs **Sign in with CoinPay**; RSS of the posts |
 | `share` | a Share button on the board, also behind CoinPay sign-in |
