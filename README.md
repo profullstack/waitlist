@@ -116,6 +116,7 @@ Every page showcases all plugins by default. Pick per site in `sites.json`:
 | `board` | WWWThreads-style posts and replies, plus a compact thread on every resource and FAQ answer ([@profullstack/comments](https://www.npmjs.com/package/@profullstack/comments)); reading is open, posting needs **Sign in with CoinPay**; RSS of the posts |
 | `share` | a Share button on the board, also behind CoinPay sign-in |
 | `feed` | `feed.xml` (RSS) and `feed.json` (JSON Feed) of the page and its resources, for syndication |
+| `buyaday` | `<pf-buy-a-day>` from [@profullstack/marketing-widgets](https://github.com/profullstack/marketing-widgets): the next free doors on [holi.days](https://holi.days.pit.world/calendars) calendars (ones matching the site's keywords first), baked in and refreshed live, every sale credited to this site with `?ref=<host>`. Nothing shows when the feed is down. `buyadayKeywords` / `buyadayLimit` in `sites.json` override the keywords and count (default 3) |
 
 `keywords` (also the `<meta name="keywords">`) default to the name's labels plus the tagline's
 meaningful words; set `keywords` or `resourcesQuery` per site to steer the resources.
