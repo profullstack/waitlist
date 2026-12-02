@@ -6,16 +6,18 @@ import { mkdir, writeFile, copyFile, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  esc, seoDefaults, headTags, jsonLdTag, faqHtml, llmsTxt, robotsTxt, sitemapXml,
+  indexNowKey, ogSvg, iconSvg as lookIconSvg, svgToPng,
+} from './seo.js';
+
+export { esc };
 
 const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
 
 /** The crawlproof project every Moshpit landing and parked page reports to. */
 export const MOSHPIT_STATS_SITE = '2cbffe9d-1b6e-43f0-85f3-3cadee132048';
-
-export function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-}
 
 /** Every look @profullstack/css/looks ships. */
 export const LOOKS = ['neon', 'matrix', 'terminal', 'amber', 'synthwave', 'geocities', 'vaporwave'];
@@ -42,16 +44,29 @@ export function relayHost(name) {
   return name.endsWith('.pit.world') ? name : `${name}.pit.world`;
 }
 
-/** Fill defaults and validate one site spec. */
+function withSlash(u) {
+  return u.endsWith('/') ? u : `${u}/`;
+}
+
+/**
+ * Fill defaults and validate one site spec. Every field below can be set per site in
+ * sites.json; SEO fields (seoTitle, description, summary, imageAlt, faq) are derived
+ * from the site's own name, tagline and points when left out.
+ */
 export function normalize(spec) {
   const name = String(spec.name || '').trim().toLowerCase();
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name)) throw new Error(`bad name: ${spec.name}`);
   const moshpit = spec.moshpit ?? !/\.(com|org|net|io|dev|app|sh|xyz|me|info|co|ai)$/.test(name);
   const host = spec.host || (moshpit ? relayHost(name) : name);
-  return {
+  // Canonical: the host a crawler can resolve. A Moshpit name only resolves through a
+  // Moshpit-aware resolver, so its canonical is the pit.world relay and https://<name> the alternate.
+  const url = withSlash(spec.url || `https://${host}/`);
+  const s = {
     name,
     host,
     moshpit,
+    url,
+    nativeUrl: withSlash(spec.nativeUrl || (moshpit ? `https://${name}/` : url)),
     dn: spec.dn || name,
     title: spec.title || name,
     tagline: spec.tagline || `${name} is coming soon.`,
@@ -59,42 +74,51 @@ export function normalize(spec) {
     points: Array.isArray(spec.points) ? spec.points : [],
     kicker: spec.kicker || (moshpit ? 'Coming soon on the Moshpit' : 'Coming soon'),
     button: spec.button || 'Join the waitlist',
-    api: spec.api || 'https://moshcoding.com',
+    api: (spec.api || 'https://moshcoding.com').replace(/\/$/, ''),
     theme: spec.theme || 'dark',
     look: LOOKS.includes(spec.look) ? spec.look : lookFor(name),
     marquee: spec.marquee || `Welcome to ${name}! You are visitor #000${(name.length * 7919) % 9000 + 1000}. Sign the waitlist below!`,
     crawlproof: spec.crawlproof === undefined ? (moshpit ? MOSHPIT_STATS_SITE : null) : spec.crawlproof,
+    lang: spec.lang || 'en',
+    locale: spec.locale || 'en_US',
+    siteName: spec.siteName || spec.title || name,
+    image: spec.image || `${url}og.png`,
+    themeColor: spec.themeColor || null,
+    twitter: spec.twitter || null,
+    keywords: Array.isArray(spec.keywords) ? spec.keywords : [],
+    sameAs: Array.isArray(spec.sameAs) ? spec.sameAs : [],
+    publisher: spec.publisher === undefined ? { name: 'Profullstack', url: 'https://profullstack.com' } : spec.publisher,
+    schema: spec.schema || null,
+    audience: spec.audience || '',
+    indexnowKey: spec.indexnowKey || indexNowKey(name),
+    updated: spec.updated || new Date().toISOString().slice(0, 10),
   };
+  const d = seoDefaults(s);
+  s.seoTitle = spec.seoTitle || d.seoTitle;
+  s.description = spec.description || d.description;
+  s.summary = spec.summary || d.summary;
+  s.imageAlt = spec.imageAlt || d.imageAlt;
+  s.faq = Array.isArray(spec.faq) && spec.faq.length ? spec.faq.map((f) => ({ q: f.q ?? f.question, a: f.a ?? f.answer })) : d.faq;
+  return s;
 }
 
 /** The page HTML. `footers` is pre-rendered HTML (webring row, pit.world footer) placed last. */
-export function pageHtml(s, { footers = '' } = {}) {
-  const url = `https://${s.host}/`;
-  const desc = `${s.tagline} Join the waitlist.`;
+export function pageHtml(s, { footers = '', noindex = false } = {}) {
   const points = s.points.length
     ? `<section class="stack" aria-labelledby="what"><h2 id="what">What's coming</h2><ul class="waitlist-points">${s.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></section>`
     : '';
   const about = s.about ? `<p>${esc(s.about)}</p>` : '';
-  const ld = { '@context': 'https://schema.org', '@type': 'WebSite', name: s.title, url, description: desc };
   return `<!doctype html>
-<html lang="en" data-theme="${esc(s.theme)}" data-look="${esc(s.look)}">
+<html lang="${esc(s.lang)}" data-theme="${esc(s.theme)}" data-look="${esc(s.look)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(s.title)}: ${esc(s.tagline)}</title>
-<meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${esc(url)}">
-<meta property="og:type" content="website">
-<meta property="og:title" content="${esc(s.title)}">
-<meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${esc(url)}">
-<meta name="twitter:card" content="summary">
-<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+${headTags(s, { noindex })}
 <link rel="stylesheet" href="assets/profullstack.css">
 <link rel="stylesheet" href="assets/looks.css">
 <link rel="stylesheet" href="assets/charts.css">
 <link rel="stylesheet" href="assets/waitlist.css">
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
+${jsonLdTag(s)}
 </head>
 <body class="waitlist-page">
 <div data-look-marquee aria-hidden="true"><span>${esc(s.marquee)}</span></div>
@@ -103,6 +127,7 @@ export function pageHtml(s, { footers = '' } = {}) {
     <p class="waitlist-kicker"><span class="badge">${esc(s.kicker)}</span></p>
     <h1>${esc(s.title)}</h1>
     <p class="waitlist-tagline">${esc(s.tagline)}</p>
+    <p class="waitlist-answer">${esc(s.summary)}</p>
     ${about}
     <waitlist-form dn="${esc(s.dn)}" api="${esc(s.api)}" button="${esc(s.button)}">
       <form class="stack" method="post" action="${esc(s.api)}/api/waitlist"><label for="wl-email">Email</label>
@@ -115,9 +140,10 @@ export function pageHtml(s, { footers = '' } = {}) {
       <waitlist-stats dn="${esc(s.dn)}" api="${esc(s.api)}" days="30"></waitlist-stats>
     </section>
   </div>
-  <p class="waitlist-meta">${s.moshpit ? `Also at <a href="https://${esc(s.name)}">https://${esc(s.name)}</a> on the Moshpit. ` : ''}One email when it opens, nothing else. Hosted on <a href="https://c0mpute.com/hosting">c0mpute</a>.</p>
+  ${faqHtml(s)}
+  <p class="waitlist-meta">${s.moshpit ? `Also at <a href="${esc(s.nativeUrl)}">${esc(s.nativeUrl.replace(/\/$/, ''))}</a> on the Moshpit. ` : ''}One email when it opens, nothing else. Hosted on <a href="https://c0mpute.com/hosting">c0mpute</a>.</p>
 </main>
-<footer class="site-footer container"><p class="waitlist-meta">${esc(s.title)} · <a href="https://pit.world/directory">pit.world directory</a></p></footer>
+<footer class="site-footer container"><p class="waitlist-meta">${esc(s.title)} · <a href="llms.txt">llms.txt</a>${s.moshpit ? ' · <a href="https://pit.world/directory">pit.world directory</a>' : ''}</p></footer>
 ${footers}
 <script src="assets/charts.global.js"></script>
 <script type="module" src="assets/waitlist.js"></script>
@@ -127,9 +153,9 @@ ${s.crawlproof ? `<script defer data-site="${esc(s.crawlproof)}" src="https://cr
 `;
 }
 
-export function iconSvg(name) {
-  const ch = esc((name.match(/[a-z0-9]/i) || ['?'])[0].toUpperCase());
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#111"/><text x="32" y="44" text-anchor="middle" font-family="ui-monospace,monospace" font-size="36" font-weight="700" fill="#7CFC00">${ch}</text></svg>\n`;
+/** Square icon in the look's colors (takes a normalized spec or a bare name). */
+export function iconSvg(s) {
+  return lookIconSvg(typeof s === 'string' ? normalize({ name: s }) : s);
 }
 
 /** Render the shared footers for a host: the Profullstack webring row, then (Moshpit names only) the pit.world footer. */
@@ -152,8 +178,11 @@ export async function renderFooters(s, { fetchImpl = globalThis.fetch } = {}) {
   return out;
 }
 
-/** Write the site for one spec into `out`. Returns the normalized spec. */
-export async function buildSite(spec, out, { footers = true, fetchImpl } = {}) {
+/**
+ * Write the site for one spec into `out`. Returns the normalized spec.
+ * `images: false` skips the PNG renders (og.png, icons), e.g. where @resvg/resvg-js cannot load.
+ */
+export async function buildSite(spec, out, { footers = true, images = true, fetchImpl } = {}) {
   const s = normalize(spec);
   await mkdir(join(out, 'assets'), { recursive: true });
   await mkdir(join(out, '.well-known'), { recursive: true });
@@ -164,14 +193,23 @@ export async function buildSite(spec, out, { footers = true, fetchImpl } = {}) {
   await copyFile(join(chartsDir, 'charts.css'), join(out, 'assets', 'charts.css'));
   await copyFile(join(here, 'index.js'), join(out, 'assets', 'waitlist.js'));
   await copyFile(join(here, 'waitlist.css'), join(out, 'assets', 'waitlist.css'));
-  await writeFile(join(out, 'assets', 'icon.svg'), iconSvg(s.name));
+  const icon = iconSvg(s);
+  await writeFile(join(out, 'assets', 'icon.svg'), icon);
+  const og = ogSvg(s);
+  await writeFile(join(out, 'og.svg'), og);
+  if (images) {
+    await writeFile(join(out, 'og.png'), await svgToPng(og));
+    await writeFile(join(out, 'assets', 'icon-192.png'), await svgToPng(icon, { width: 192 }));
+    await writeFile(join(out, 'assets', 'icon-180.png'), await svgToPng(icon, { width: 180 }));
+  }
   const foot = footers ? await renderFooters(s, { fetchImpl }) : '';
-  const html = pageHtml(s, { footers: foot });
-  await writeFile(join(out, 'index.html'), html);
-  await writeFile(join(out, '404.html'), html);
-  await writeFile(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: https://${s.host}/sitemap.xml\n`);
-  await writeFile(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://${s.host}/</loc></url></urlset>\n`);
-  await writeFile(join(out, '.well-known', 'openwebring.json'), JSON.stringify({ name: s.title, url: `https://${s.host}/`, ring: 'profullstack', description: s.tagline }, null, 2) + '\n');
+  await writeFile(join(out, 'index.html'), pageHtml(s, { footers: foot }));
+  await writeFile(join(out, '404.html'), pageHtml(s, { footers: foot, noindex: true }));
+  await writeFile(join(out, 'robots.txt'), robotsTxt(s));
+  await writeFile(join(out, 'sitemap.xml'), sitemapXml(s));
+  await writeFile(join(out, 'llms.txt'), llmsTxt(s));
+  await writeFile(join(out, `${s.indexnowKey}.txt`), `${s.indexnowKey}\n`);
+  await writeFile(join(out, '.well-known', 'openwebring.json'), JSON.stringify({ name: s.title, url: s.url, ring: 'profullstack', description: s.tagline }, null, 2) + '\n');
   return s;
 }
 

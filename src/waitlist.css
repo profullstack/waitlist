@@ -10,6 +10,11 @@
 .waitlist-points li { margin-block: 0.35rem; }
 .waitlist-stats [data-empty] { color: var(--pf-color-muted, inherit); margin: 0; }
 .waitlist-meta { font-size: 0.9rem; color: var(--pf-color-muted, inherit); }
+.waitlist-answer { max-width: 40rem; margin: 0; }
+.waitlist-faq { margin-block: 1.5rem; }
+.waitlist-faq details { border-block-start: 1px solid var(--pf-color-border, currentColor); padding-block: 0.6rem; }
+.waitlist-faq summary { cursor: pointer; font-weight: 600; }
+.waitlist-faq details p { margin-block: 0.5rem 0; }
 
 /* Looks (neon, matrix, terminal, amber, synthwave, geocities, vaporwave) come from
    @profullstack/css/looks: <html data-look="...">. Only page tweaks live here. */

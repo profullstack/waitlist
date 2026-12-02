@@ -1,18 +1,27 @@
 #!/usr/bin/env node
-import { buildSite, buildMany, readSpecs } from '../src/build.js';
+import { buildSite, buildMany, readSpecs, normalize } from '../src/build.js';
+import { pingIndexNow } from '../src/seo.js';
 
 const HELP = `waitlist: build static waitlist sites (@profullstack/css + @profullstack/charts)
 
 usage:
   waitlist build --name <name> [--title T] [--tagline T] [--about T] [--point P]... [--out dir]
   waitlist build-many <sites.json> [--out dir]      one folder per site under --out
+  waitlist indexnow <sites.json>                    ping IndexNow for every site (after publishing)
 
 flags:
-  --api <url>        waitlist API (default https://moshcoding.com)
-  --host <host>      public host (default <name>.pit.world for Moshpit names)
+  --api <url>          waitlist API (default https://moshcoding.com)
+  --host <host>        public host (default <name>.pit.world for Moshpit names)
+  --url <url>          canonical URL (default https://<host>/)
+  --image <url>        og:image URL (default <url>og.png, rendered at build time)
+  --description <t>    meta description (default: derived from tagline + points)
   --theme dark|light
-  --look <look>      neon|matrix|terminal|amber|synthwave|geocities|vaporwave (default: picked from the name)
-  --no-footers       skip the webring + pit.world footers (offline builds)
+  --look <look>        neon|matrix|terminal|amber|synthwave|geocities|vaporwave (default: picked from the name)
+  --no-footers         skip the webring + pit.world footers (offline builds)
+  --no-images          skip the PNG renders (og.png, icons)
+
+Every site field (seoTitle, description, summary, faq, image, imageAlt, keywords, sameAs,
+audience, lang, locale, themeColor, twitter, schema, ...) can be set per site in sites.json.
 
 publish:  c0mpute hosting publish <dir> --name waitlist-<name>
           moshcode name c0mpute <name> <site_id>`;
@@ -24,6 +33,7 @@ const pos = [];
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === '--no-footers') flags.footers = false;
+  else if (a === '--no-images') flags.images = false;
   else if (a.startsWith('--')) {
     const k = a.slice(2);
     const v = argv[++i];
@@ -32,14 +42,18 @@ for (let i = 0; i < argv.length; i++) {
   } else pos.push(a);
 }
 
-const opts = { footers: flags.footers !== false };
+const opts = { footers: flags.footers !== false, images: flags.images !== false };
+const pick = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 if (cmd === 'build') {
-  const s = await buildSite({ name: flags.name, title: flags.title, tagline: flags.tagline, about: flags.about, points: flags.point, api: flags.api, host: flags.host, theme: flags.theme, look: flags.look }, flags.out || `./${flags.name}`, opts);
+  const s = await buildSite(pick({ name: flags.name, title: flags.title, tagline: flags.tagline, about: flags.about, points: flags.point, api: flags.api, host: flags.host, url: flags.url, image: flags.image, description: flags.description, theme: flags.theme, look: flags.look }), flags.out || `./${flags.name}`, opts);
   console.log(`built ${s.name} -> ${flags.out || `./${s.name}`}`);
 } else if (cmd === 'build-many' && pos[0]) {
   const specs = await readSpecs(pos[0]);
-  const done = await buildMany(specs.map((s) => ({ api: flags.api, theme: flags.theme, ...s })), flags.out || './sites', opts);
+  const done = await buildMany(specs.map((s) => ({ ...pick({ api: flags.api, theme: flags.theme }), ...s })), flags.out || './sites', opts);
   console.log(`built ${done.length} sites -> ${flags.out || './sites'}`);
+} else if (cmd === 'indexnow' && pos[0]) {
+  const sites = (await readSpecs(pos[0])).map(normalize);
+  for (const r of await pingIndexNow(sites)) console.log(`${r.host}\t${r.status}${r.error ? `\t${r.error}` : ''}`);
 } else {
   console.log(HELP);
   process.exit(cmd && cmd !== 'help' && cmd !== '--help' ? 1 : 0);

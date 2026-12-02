@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { cleanEmail, refFrom, messageFor, join as joinList, stats, chartsFn } from '../src/index.js';
 import { normalize, pageHtml, lookFor, LOOKS, relayHost, buildSite, esc } from '../src/build.js';
+import { jsonLd, llmsTxt, robotsTxt, sitemapXml, ogSvg, svgToPng, pngSize, OG_WIDTH, OG_HEIGHT, clip, wrap, pingIndexNow } from '../src/seo.js';
 
 test('cleanEmail and refFrom', () => {
   assert.equal(cleanEmail('  a@b.co '), 'a@b.co');
@@ -81,4 +82,109 @@ test('buildSite writes a complete static site offline', async () => {
   await buildSite({ name: 'comp.unix', tagline: 'Unix.' }, dir, { footers: false });
   for (const f of ['index.html', '404.html', 'robots.txt', 'sitemap.xml', '.well-known/openwebring.json', 'assets/looks.css', 'assets/charts.global.js', 'assets/waitlist.js', 'assets/icon.svg']) await access(join(dir, f));
   assert.match(await readFile(join(dir, 'index.html'), 'utf8'), /data-look="terminal"/);
+});
+
+// ---------- SEO / AEO / GEO ----------
+
+const spec = { name: 'california.oranges', tagline: 'Fresh "navel" oranges <direct> from groves & farms.', points: ['Weekly boxes', 'Grove-to-door in 48 hours'] };
+
+function metas(html) {
+  const m = {};
+  for (const [, k, v] of html.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]*)">/g)) m[k] = v;
+  return m;
+}
+
+test('head tags: unique title, description, canonical, OG + Twitter cards, all escaped', () => {
+  const s = normalize(spec);
+  const html = pageHtml(s);
+  const m = metas(html);
+  assert.match(html, /<title>california\.oranges: Fresh &quot;navel&quot; oranges &lt;direct&gt; from groves &amp; farms<\/title>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/california\.oranges\.pit\.world\/">/);
+  assert.match(html, /<link rel="alternate" href="https:\/\/california\.oranges\/"/);
+  assert.match(html, /<html lang="en"/);
+  for (const k of ['description', 'robots', 'theme-color', 'og:title', 'og:description', 'og:url', 'og:type', 'og:site_name', 'og:image', 'og:image:width', 'og:image:height', 'og:image:alt', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image']) assert.ok(m[k], `missing ${k}`);
+  assert.equal(m['og:image'], 'https://california.oranges.pit.world/og.png');
+  assert.equal(m['og:image:width'], '1200');
+  assert.equal(m['og:image:height'], '630');
+  assert.equal(m['twitter:card'], 'summary_large_image');
+  assert.ok(m.description.length <= 160);
+  assert.doesNotMatch(html.split('</head>')[0].replace(/<script[\s\S]*?<\/script>/g, ''), /<direct>/);
+  assert.match(pageHtml(s, { noindex: true }), /content="noindex, follow"/);
+});
+
+test('JSON-LD is valid JSON with WebSite, Organization and an FAQPage that is also on the page', () => {
+  const s = normalize(spec);
+  const html = pageHtml(s);
+  const raw = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1];
+  assert.doesNotMatch(raw, /<\//);
+  const ld = JSON.parse(raw);
+  const types = ld['@graph'].map((n) => n['@type']);
+  for (const t of ['WebSite', 'Organization', 'WebPage', 'FAQPage']) assert.ok(types.includes(t), t);
+  const faq = ld['@graph'].find((n) => n['@type'] === 'FAQPage').mainEntity;
+  assert.ok(faq.length >= 3 && faq.length <= 5);
+  for (const q of faq) assert.ok(html.includes(`<summary>${esc(q.name)}</summary>`), q.name);
+  assert.match(faq[1].acceptedAnswer.text, /Weekly boxes; Grove-to-door/);
+  assert.doesNotThrow(() => JSON.parse(jsonLd(normalize({ name: 'x.y', tagline: '</script><script>alert(1)</script>' }))));
+});
+
+test('every derived field can be overridden from sites.json', () => {
+  const s = normalize({ ...spec, url: 'https://oranges.example', image: 'https://cdn.example/o.png', seoTitle: 'T', description: 'D', faq: [{ question: 'Q?', answer: 'A.' }], keywords: ['citrus'] });
+  assert.equal(s.url, 'https://oranges.example/');
+  const m = metas(pageHtml(s));
+  assert.equal(m['og:image'], 'https://cdn.example/o.png');
+  assert.equal(m['og:title'], 'T');
+  assert.equal(m.description, 'D');
+  assert.equal(m.keywords, 'citrus');
+  assert.deepEqual(s.faq, [{ q: 'Q?', a: 'A.' }]);
+  assert.equal(normalize({ name: 'example.com' }).nativeUrl, 'https://example.com/');
+});
+
+test('llms.txt, robots.txt and sitemap.xml describe the site for answer engines', () => {
+  const s = normalize(spec);
+  const llms = llmsTxt(s);
+  assert.match(llms, /^# california\.oranges\n\n> /);
+  assert.match(llms, /Status: waitlist/);
+  assert.match(llms, /How to join: .*https:\/\/moshcoding\.com\/api\/waitlist/);
+  assert.match(llms, /- Weekly boxes/);
+  const robots = robotsTxt(s);
+  for (const b of ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended']) assert.match(robots, new RegExp(`User-agent: ${b}`));
+  assert.doesNotMatch(robots, /Disallow/);
+  assert.match(robots, /Sitemap: https:\/\/california\.oranges\.pit\.world\/sitemap\.xml/);
+  assert.match(sitemapXml(s), /<loc>https:\/\/california\.oranges\.pit\.world\/<\/loc>/);
+});
+
+test('og:image renders a 1200x630 PNG in every look, with escaped copy', async () => {
+  for (const look of LOOKS) {
+    const svg = ogSvg(normalize({ ...spec, look }));
+    assert.match(svg, /width="1200" height="630"/);
+    assert.match(svg, /&lt;direct&gt;/);
+  }
+  const png = await svgToPng(ogSvg(normalize(spec)));
+  assert.deepEqual(pngSize(png), { width: OG_WIDTH, height: OG_HEIGHT });
+});
+
+test('clip and wrap keep copy inside the card', () => {
+  assert.equal(clip('short', 10), 'short');
+  assert.ok(clip('a long sentence that keeps going', 15).length <= 15);
+  assert.ok(wrap('one two three four five six seven eight nine ten', 10, 2).length <= 2);
+});
+
+test('buildSite writes og.png, llms.txt and the IndexNow key', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'wl-'));
+  const s = await buildSite(spec, dir, { footers: false });
+  assert.deepEqual(pngSize(await readFile(join(dir, 'og.png'))), { width: 1200, height: 630 });
+  assert.deepEqual(pngSize(await readFile(join(dir, 'assets/icon-192.png'))), { width: 192, height: 192 });
+  for (const f of ['llms.txt', 'robots.txt', 'sitemap.xml', `${s.indexnowKey}.txt`, 'og.svg']) await access(join(dir, f));
+  assert.match(await readFile(join(dir, '404.html'), 'utf8'), /noindex/);
+});
+
+test('pingIndexNow posts host, key and URLs and never throws', async () => {
+  const s = normalize(spec);
+  let body;
+  const r = await pingIndexNow([s], { fetchImpl: async (_u, init) => { body = JSON.parse(init.body); return { status: 202 }; } });
+  assert.equal(r[0].status, 202);
+  assert.equal(body.host, 'california.oranges.pit.world');
+  assert.equal(body.keyLocation, `https://california.oranges.pit.world/${s.indexnowKey}.txt`);
+  const down = await pingIndexNow([s], { fetchImpl: async () => { throw new Error('offline'); } });
+  assert.equal(down[0].status, 0);
 });
