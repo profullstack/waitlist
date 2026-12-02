@@ -31,6 +31,29 @@ export function refFrom(href) {
   }
 }
 
+/** The first-party cookie that remembers a referral code (first touch, 30 days). */
+export const REF_COOKIE = 'wl_ref';
+
+/** A referral code from a cookie string, or null. */
+export function refFromCookie(cookie) {
+  const m = String(cookie ?? '').match(/(?:^|;\s*)wl_ref=([A-Za-z0-9]{6,16})(?:;|$)/);
+  return m ? m[1].toLowerCase() : null;
+}
+
+/**
+ * The referral code in force for this visit: a first-touch cookie wins; else
+ * ?ref= on this URL, which is then remembered for 30 days. Null without either.
+ */
+export function captureRef(doc = globalThis.document, href = globalThis.location?.href) {
+  const kept = refFromCookie(doc?.cookie);
+  if (kept) return kept;
+  const ref = href ? refFrom(href) : null;
+  if (ref && doc && /^[A-Za-z0-9]{6,16}$/.test(ref)) {
+    doc.cookie = `${REF_COOKIE}=${ref.toLowerCase()}; Max-Age=${30 * 86400}; Path=/; SameSite=Lax${String(href).startsWith('https:') ? '; Secure' : ''}`;
+  }
+  return ref;
+}
+
 /** The message to show for an API answer. */
 export function messageFor(res, email) {
   if (res && res.ok) {
@@ -72,14 +95,23 @@ export async function reportExposure({ api = DEFAULT_API, dn, fetchImpl = global
   }
 }
 
-export async function join({ email, dn, ref = null, api = DEFAULT_API, fetchImpl = globalThis.fetch, ab = abContext() }) {
+/**
+ * POST one signup. `site` is this page's origin (so the referral link points at the
+ * host people reach, e.g. the pit.world relay) and `bump` the places one confirmed
+ * referral is worth on this site. The answer carries `referral` when the API has it.
+ */
+export async function join({ email, dn, ref = null, api = DEFAULT_API, fetchImpl = globalThis.fetch, ab = abContext(), site = null, bump = null }) {
   const clean = cleanEmail(email);
   if (!clean) return { ok: false, status: 400, error: "That doesn't look like an email." };
+  const payload = { email: clean, dn, ref };
+  if (site) payload.site = site;
+  if (bump !== null && bump !== undefined && bump !== '') payload.bump = Number(bump);
+  if (ab) payload.ab = ab;
   try {
     const res = await fetchImpl(new URL('/api/waitlist', api).href, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(ab ? { email: clean, dn, ref, ab } : { email: clean, dn, ref }),
+      body: JSON.stringify(payload),
     });
     const body = await res.json().catch(() => ({}));
     return { ...body, ok: Boolean(res.ok && body.ok), status: res.status };
@@ -110,6 +142,7 @@ export class WaitlistForm extends HTMLElementBase {
     if (this.dataset.ready) return;
     this.dataset.ready = '1';
     reportExposure({ api: this.getAttribute('api') || DEFAULT_API, dn: this.getAttribute('dn') || location.hostname });
+    captureRef();
     const id = `wl-${Math.random().toString(36).slice(2, 8)}`;
     this.innerHTML = `
       <form class="stack waitlist-form" novalidate>
@@ -140,8 +173,10 @@ export class WaitlistForm extends HTMLElementBase {
       const res = await join({
         email,
         dn: this.getAttribute('dn') || location.hostname,
-        ref: refFrom(location.href),
+        ref: captureRef(),
         api: this.getAttribute('api') || DEFAULT_API,
+        site: location.origin,
+        bump: this.getAttribute('bump'),
       });
       say(messageFor(res, email));
       button.disabled = false;

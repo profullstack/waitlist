@@ -3,7 +3,7 @@
  * for one name, ready for `c0mpute hosting publish <dir> --name <site>`.
  */
 import { mkdir, writeFile, copyFile, readFile, readdir } from 'node:fs/promises';
-import { pluginSet, keywordsFor, runPlugins, baseSlot } from './plugins.js';
+import { pluginSet, keywordsFor, runPlugins, baseSlot, affiliateConfig } from './plugins.js';
 import {
   TABS, SORTS, tabPath, searchPageHtml, searchPageMeta, searchJson, searchLlms, manifestJson,
   openSearchXml, serviceWorker, maskableIconSvg,
@@ -114,6 +114,7 @@ export function normalize(spec) {
     marquee: spec.marquee || `Welcome to ${name}! You are visitor #000${(name.length * 7919) % 9000 + 1000}. Sign the waitlist below!`,
     crawlproof: spec.crawlproof === undefined ? (moshpit ? MOSHPIT_STATS_SITE : null) : spec.crawlproof,
     plugins: pluginSet(spec.plugins),
+    affiliate: affiliateConfig(spec.affiliate),
     ab: spec.ab === false ? null : { ...DEFAULT_AB, ...(spec.ab || {}) },
     lang: spec.lang || 'en',
     locale: spec.locale || 'en_US',
@@ -137,6 +138,7 @@ export function normalize(spec) {
   s.summary = spec.summary || d.summary;
   s.imageAlt = spec.imageAlt || d.imageAlt;
   if (!s.plugins.has('ab')) s.ab = null;
+  if (!s.affiliate.enabled) s.plugins.delete('affiliate');
   if (!s.keywords.length) s.keywords = keywordsFor(s);
   s.resourcesQuery = spec.resourcesQuery || '';
   s.searchQuery = spec.searchQuery || '';
