@@ -40,13 +40,18 @@ export function keywordsFor(s) {
  * Resources from our own search (pit.world /api/search), fetched once at build and
  * cached on disk by query so rebuilds do not search again. Never throws.
  */
-export async function fetchResources(s, { fetchImpl = globalThis.fetch, cacheDir = null, limit = 8, endpoint = 'https://pit.world/api/search' } = {}) {
+export async function fetchResources(s, { fetchImpl = globalThis.fetch, cacheDir = null, limit = 8, endpoint = 'https://pit.world/api/search', maxAgeMs = 20 * 3600_000, now = Date.now() } = {}) {
   const q = s.resourcesQuery || keywordsFor(s).slice(0, 4).join(' ');
   if (!q) return { query: '', results: [] };
   const key = createHash('sha256').update(q).digest('hex').slice(0, 16);
   const cacheFile = cacheDir ? join(cacheDir, `${key}.json`) : null;
+  let stale = null;
   if (cacheFile) {
-    try { return JSON.parse(await readFile(cacheFile, 'utf8')); } catch { /* not cached */ }
+    try {
+      const c = JSON.parse(await readFile(cacheFile, 'utf8'));
+      if (now - Date.parse(c.fetchedAt) < maxAgeMs) return c;
+      stale = c; // refresh it, but keep it if the search fails
+    } catch { /* not cached */ }
   }
   let results = [];
   try {
@@ -60,16 +65,18 @@ export async function fetchResources(s, { fetchImpl = globalThis.fetch, cacheDir
   } catch {
     results = [];
   }
-  const out = { query: q, fetchedAt: new Date().toISOString(), results };
+  if (!results.length && stale) return stale;
+  const out = { query: q, fetchedAt: new Date(now).toISOString(), results };
   if (cacheFile && results.length) { await mkdir(cacheDir, { recursive: true }); await writeFile(cacheFile, JSON.stringify(out, null, 2)); }
   return out;
 }
 
-export function resourcesHtml(s, res) {
+export function resourcesHtml(s, res, { comments = false, share = false } = {}) {
+  const thread = (r) => comments ? `<comments-board compact dn="${esc(s.dn)}" api="${esc(s.api)}" item="${esc(r.url)}" subject="${esc(`Re: ${r.title}`.slice(0, 120))}"${share ? ' share' : ''}></comments-board>` : '';
   if (!res?.results?.length) return '';
   return `<section class="stack" aria-labelledby="resources"><h2 id="resources">Resources</h2>
     <p class="muted">Useful reading on ${esc(s.title)} while you wait, from <a href="https://pit.world/search?q=${encodeURIComponent(res.query)}">pit.world search</a>.</p>
-    <ul role="list" class="grid" data-columns="2">${res.results.map((r) => `<li class="card stack" data-space="sm"><a href="${esc(r.url)}" rel="noopener"><strong>${esc(r.title)}</strong></a><small class="muted">${esc(r.host)}</small>${r.summary ? `<p>${esc(r.summary)}</p>` : ''}</li>`).join('')}</ul>
+    <ul role="list" class="grid" data-columns="2">${res.results.map((r) => `<li class="card stack" data-space="sm"><a href="${esc(r.url)}" rel="noopener"><strong>${esc(r.title)}</strong></a><small class="muted">${esc(r.host)}</small>${r.summary ? `<p>${esc(r.summary)}</p>` : ''}${thread(r)}</li>`).join('')}</ul>
   </section>`;
 }
 
@@ -102,13 +109,13 @@ export function baseSlot(s) {
 }
 
 /** Everything the plugins add to one page: { head, hero, cards, sections, scripts } and files to write. */
-export async function runPlugins(s, out, { fetchImpl, cacheDir } = {}) {
+export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs } = {}) {
   const on = s.plugins;
   const slot = baseSlot(s);
   let res = null;
   if (on.has('resources')) {
-    res = await fetchResources(s, { fetchImpl, cacheDir });
-    slot.sections.push(resourcesHtml(s, res));
+    res = await fetchResources(s, { fetchImpl, cacheDir, maxAgeMs });
+    slot.sections.push(resourcesHtml(s, res, { comments: on.has('board'), share: on.has('share') }));
     if (res.results.length) await writeFile(join(out, 'resources.json'), JSON.stringify(res, null, 2) + '\n');
   }
   if (on.has('board')) {

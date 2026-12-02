@@ -18,6 +18,7 @@ flags:
   --theme dark|light
   --look <look>        neon|matrix|terminal|amber|synthwave|geocities|vaporwave (default: picked from the name)
   --cache <dir>      where pit.world search results are cached (default .waitlist-cache)
+  --max-age-hours <n> refresh cached search results older than this (default 20)
   --no-footers         skip the webring + pit.world footers (offline builds)
   --no-images          skip the PNG renders (og.png, icons)
 
@@ -43,7 +44,7 @@ for (let i = 0; i < argv.length; i++) {
   } else pos.push(a);
 }
 
-const opts = { footers: flags.footers !== false, images: flags.images !== false, cacheDir: flags.cache || '.waitlist-cache' };
+const opts = { footers: flags.footers !== false, images: flags.images !== false, cacheDir: flags.cache || '.waitlist-cache', maxAgeMs: flags['max-age-hours'] ? Number(flags['max-age-hours']) * 3600_000 : undefined };
 const pick = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 if (cmd === 'build') {
   const s = await buildSite(pick({ name: flags.name, title: flags.title, tagline: flags.tagline, about: flags.about, points: flags.point, api: flags.api, host: flags.host, url: flags.url, image: flags.image, description: flags.description, theme: flags.theme, look: flags.look }), flags.out || `./${flags.name}`, opts);

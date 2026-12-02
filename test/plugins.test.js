@@ -69,3 +69,29 @@ test('turning plugins off removes them', async () => {
   assert.ok(html.includes('<waitlist-form'));
   for (const gone of ['<waitlist-stats', '__wlab', '<comments-board', 'id="resources"', 'feed.xml']) assert.ok(!html.includes(gone), gone);
 });
+
+test('every resource and FAQ answer gets its own compact thread when the board is on', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'wli-'));
+  await buildSite({ name: 'alt.atheism', tagline: 'Atheism talk.' }, dir, { footers: false, images: false, fetchImpl: okFetch() });
+  const html = await readFile(join(dir, 'index.html'), 'utf8');
+  assert.ok(html.includes('item="https://en.wikipedia.org/wiki/Atheism"'));
+  assert.match(html, /item="faq:1"/);
+  assert.ok((html.match(/<comments-board compact/g) || []).length >= 3);
+  const off = await mkdtemp(join(tmpdir(), 'wlj-'));
+  await buildSite({ name: 'alt.atheism', plugins: { board: false } }, off, { footers: false, images: false, fetchImpl: okFetch() });
+  assert.ok(!(await readFile(join(off, 'index.html'), 'utf8')).includes('<comments-board'));
+});
+
+test('stale cache is refreshed daily, but kept when the search fails', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'wls-'));
+  const s = normalize({ name: 'alt.atheism', tagline: 'Atheism talk.' });
+  const calls = [];
+  const t0 = Date.parse('2026-12-01T00:00:00Z');
+  await fetchResources(s, { fetchImpl: okFetch(calls), cacheDir: dir, now: t0 });
+  await fetchResources(s, { fetchImpl: okFetch(calls), cacheDir: dir, now: t0 + 3600_000 });
+  assert.equal(calls.length, 1);
+  await fetchResources(s, { fetchImpl: okFetch(calls), cacheDir: dir, now: t0 + 25 * 3600_000 });
+  assert.equal(calls.length, 2);
+  const kept = await fetchResources(s, { fetchImpl: async () => { throw new Error('down'); }, cacheDir: dir, now: t0 + 60 * 3600_000 });
+  assert.equal(kept.results.length, 2);
+});

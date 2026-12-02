@@ -152,10 +152,11 @@ export function jsonLdTag(s) {
 }
 
 /** The visible FAQ section: same questions as the FAQPage JSON-LD. */
-export function faqHtml(s) {
+export function faqHtml(s, { comments = false } = {}) {
   if (!s.faq.length) return '';
+  const thread = (f, i) => comments ? `<comments-board compact dn="${esc(s.dn)}" api="${esc(s.api)}" item="faq:${i + 1}" subject="${esc(`Re: ${f.q}`.slice(0, 120))}"></comments-board>` : '';
   return `<section class="card stack waitlist-faq" aria-labelledby="faq"><h2 id="faq">Questions</h2>
-    ${s.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('\n    ')}
+    ${s.faq.map((f, i) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p>${thread(f, i)}</details>`).join('\n    ')}
   </section>`;
 }
 

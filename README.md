@@ -113,7 +113,7 @@ Every page showcases all plugins by default. Pick per site in `sites.json`:
 | `ab` | the look A/B test (see above) |
 | `faq` | visible questions and answers (the FAQPage JSON-LD stays) |
 | `resources` | useful reading from our own search: `pit.world/api/search?q=<keywords>` at build time, cached in `--cache` (default `.waitlist-cache`), shown with summaries, saved as `resources.json` |
-| `board` | WWWThreads-style posts and replies ([@profullstack/comments](https://www.npmjs.com/package/@profullstack/comments)); reading is open, posting needs **Sign in with CoinPay**; RSS of the posts |
+| `board` | WWWThreads-style posts and replies, plus a compact thread on every resource and FAQ answer ([@profullstack/comments](https://www.npmjs.com/package/@profullstack/comments)); reading is open, posting needs **Sign in with CoinPay**; RSS of the posts |
 | `share` | a Share button on the board, also behind CoinPay sign-in |
 | `feed` | `feed.xml` (RSS) and `feed.json` (JSON Feed) of the page and its resources, for syndication |
 
