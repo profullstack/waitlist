@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" data-look="neon">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Looks — @profullstack/css</title>
+    <link rel="stylesheet" href="../css/profullstack.css">
+    <link rel="stylesheet" href="../css/looks.css">
+  </head>
+  <body>
+    <canvas data-look-fx aria-hidden="true"></canvas>
+    <div data-look-marquee aria-hidden="true"><span>Welcome to my homepage! You are visitor #001337. Sign my guestbook!</span></div>
+    <main class="container stack" data-space="lg" style="padding-block: clamp(2rem, 6vw, 5rem)">
+      <header class="stack">
+        <p><span class="badge">Opt-in · @profullstack/css/looks</span></p>
+        <h1>Pick a look</h1>
+        <p class="muted prose">One attribute on <code>&lt;html&gt;</code> re-points every token. The cards, form, table and badges below are the same markup in every look.</p>
+        <fieldset class="segmented" aria-label="Look">
+          <label><input type="radio" name="look" value="neon" checked> neon</label>
+          <label><input type="radio" name="look" value="matrix"> matrix</label>
+          <label><input type="radio" name="look" value="terminal"> terminal</label>
+          <label><input type="radio" name="look" value="amber"> amber</label>
+          <label><input type="radio" name="look" value="synthwave"> synthwave</label>
+          <label><input type="radio" name="look" value="geocities"> geocities</label>
+          <label><input type="radio" name="look" value="vaporwave"> vaporwave</label>
+        </fieldset>
+      </header>
+      <div class="grid" data-columns="2">
+        <section class="card stack">
+          <h2>Join the waitlist</h2>
+          <form class="stack" onsubmit="event.preventDefault()">
+            <label for="look-email">Email</label>
+            <div class="field-group"><input id="look-email" type="email" placeholder="you@example.com"><button type="submit">Join</button></div>
+            <p class="alert" role="status" data-tone="success">You're on the list.</p>
+          </form>
+        </section>
+        <section class="card stack">
+          <h2>What's coming</h2>
+          <ul>
+            <li>Threads, the way newsgroups did them</li>
+            <li>Read it from a terminal or a browser</li>
+            <li>No algorithm, no ads</li>
+          </ul>
+          <p><a class="button" href="#">Read more</a> <button data-variant="secondary" type="button">Later</button></p>
+        </section>
+      </div>
+      <table>
+        <caption>Looks</caption>
+        <thead><tr><th>Look</th><th>Era</th><th>Signature</th></tr></thead>
+        <tbody>
+          <tr><td>neon</td><td>night city</td><td>glowing tubes, flicker</td></tr>
+          <tr><td>matrix</td><td>1999</td><td>green rain canvas</td></tr>
+          <tr><td>terminal</td><td>any shell</td><td>$ prompt, block cursor</td></tr>
+          <tr><td>amber</td><td>1983</td><td>phosphor + scanlines</td></tr>
+          <tr><td>synthwave</td><td>1986</td><td>sunset, grid floor</td></tr>
+          <tr><td>geocities</td><td>1997</td><td>stars, marquee, under construction</td></tr>
+          <tr><td>vaporwave</td><td>1995</td><td>pastel window chrome</td></tr>
+        </tbody>
+      </table>
+    </main>
+    <script type="module" src="examples.js"></script>
+  </body>
+</html>

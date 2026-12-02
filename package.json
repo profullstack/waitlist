@@ -1,0 +1,26 @@
+{
+  "name": "@profullstack/waitlist",
+  "version": "0.1.0",
+  "description": "Email waitlist for any launch page: a <waitlist-form> web component, a live signup chart, and a static-site builder on @profullstack/css + @profullstack/charts.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Profullstack, Inc.",
+  "homepage": "https://github.com/profullstack/waitlist#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/profullstack/waitlist.git" },
+  "keywords": ["waitlist", "launch", "landing-page", "web-component", "static-site", "c0mpute", "moshpit"],
+  "exports": {
+    ".": "./src/index.js",
+    "./build": "./src/build.js",
+    "./waitlist.css": "./src/waitlist.css",
+    "./package.json": "./package.json"
+  },
+  "bin": { "waitlist": "bin/waitlist.js" },
+  "files": ["src", "bin", "README.md", "LICENSE"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" },
+  "dependencies": {
+    "@profullstack/charts": "^0.3.0",
+    "@profullstack/css": "^0.4.0",
+    "@profullstack/footer": "^0.7.3"
+  }
+}

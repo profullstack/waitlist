@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Platform features — @profullstack/css</title>
+    <link rel="stylesheet" href="../css/profullstack.css">
+  </head>
+  <body>
+    <main class="container stack section" data-space="lg">
+      <header class="stack" data-space="sm">
+        <p class="eyebrow">Platform layer · 0.2</p>
+        <h1>The newest CSS, on plain HTML.</h1>
+        <p class="muted prose">Every pattern on this page is native markup plus the framework stylesheet. There is no JavaScript on this page. Browsers without a feature get the regular baseline.</p>
+      </header>
+
+      <section class="stack" aria-labelledby="forms-heading">
+        <h2 id="forms-heading">Forms</h2>
+        <form class="grid" data-columns="2">
+          <div>
+            <label for="plan">Plan</label>
+            <select id="plan" name="plan">
+              <option>Starter</option>
+              <option selected>Team</option>
+              <option>Enterprise</option>
+            </select>
+            <small>A themed picker where <code>appearance: base-select</code> exists.</small>
+          </div>
+          <div>
+            <label for="email">Work email</label>
+            <input id="email" name="email" type="email" required aria-describedby="email-hint">
+            <small id="email-hint">Turns red only after you type something invalid (<code>:user-invalid</code>).</small>
+          </div>
+          <div style="grid-column: 1 / -1">
+            <label for="notes">Notes</label>
+            <textarea id="notes" name="notes" aria-describedby="notes-hint">This textarea grows as you type, up to a limit (field-sizing: content).</textarea>
+            <small id="notes-hint">Leave out <code>rows</code> to get the auto-growing behaviour.</small>
+          </div>
+          <div class="cluster">
+            <button type="submit">Save plan</button>
+            <button type="button" data-variant="secondary" popovertarget="plan-help">What's included?</button>
+          </div>
+        </form>
+        <div id="plan-help" popover data-anchor>
+          <p><strong>Team</strong> includes 10 seats, SSO and audit logs.</p>
+        </div>
+      </section>
+
+      <section class="stack" aria-labelledby="disclosure-heading">
+        <h2 id="disclosure-heading">Disclosures and dialogs</h2>
+        <div>
+          <details>
+            <summary>How does the height animation work?</summary>
+            <p><code>interpolate-size: allow-keywords</code> lets <code>::details-content</code> transition between 0 and <code>auto</code>.</p>
+          </details>
+          <details>
+            <summary>Does it still work without support?</summary>
+            <p>Yes. The disclosure opens instantly, exactly as in 0.1.</p>
+          </details>
+        </div>
+        <div class="cluster">
+          <button type="button" commandfor="confirm" command="show-modal">Open dialog</button>
+        </div>
+        <dialog id="confirm" closedby="any" aria-labelledby="confirm-title">
+          <form method="dialog" class="stack">
+            <h2 id="confirm-title">Archive this project?</h2>
+            <p class="muted">It fades and scales in with <code>@starting-style</code>, and page scroll is locked while it is open.</p>
+            <div class="cluster">
+              <button value="archive" data-variant="danger">Archive</button>
+              <button value="cancel" data-variant="secondary">Cancel</button>
+            </div>
+          </form>
+        </dialog>
+      </section>
+
+      <section class="stack" aria-labelledby="carousel-heading">
+        <h2 id="carousel-heading">Carousel</h2>
+        <ul class="carousel" role="list" aria-label="Release highlights">
+          <li class="card stack" data-space="sm"><span class="badge" data-tone="success">New</span><h3>Customizable select</h3><p class="muted">Themed native picker.</p></li>
+          <li class="card stack" data-space="sm"><span class="badge">Motion</span><h3>Entry animations</h3><p class="muted">Dialogs and popovers ease in.</p></li>
+          <li class="card stack" data-space="sm"><span class="badge">Layout</span><h3>Gap rules</h3><p class="muted">Lines between grid cells.</p></li>
+          <li class="card stack" data-space="sm"><span class="badge">Shape</span><h3>Corner shapes</h3><p class="muted">One token, every surface.</p></li>
+          <li class="card stack" data-space="sm"><span class="badge" data-tone="warning">Scroll</span><h3>Scroll reveal</h3><p class="muted">Staggered with sibling-index().</p></li>
+        </ul>
+      </section>
+
+      <section class="stack" aria-labelledby="rules-heading">
+        <h2 id="rules-heading">Gap decorations</h2>
+        <div class="grid" data-columns="3" data-rules>
+          <article class="stack" data-space="sm"><h3>12</h3><p class="muted">Projects</p></article>
+          <article class="stack" data-space="sm"><h3>04</h3><p class="muted">Reviews</p></article>
+          <article class="stack" data-space="sm"><h3>96%</h3><p class="muted">Ship rate</p></article>
+        </div>
+      </section>
+
+      <section class="stack" aria-labelledby="reveal-heading" style="--pf-corner-shape: squircle">
+        <h2 id="reveal-heading">Scroll reveal and squircles</h2>
+        <p class="muted">This section sets <code>--pf-corner-shape: squircle</code>.</p>
+        <div class="grid" data-columns="3" data-reveal>
+          <article class="card"><h3>One</h3><p class="muted">Fades up first.</p></article>
+          <article class="card"><h3>Two</h3><p class="muted">Then this one.</p></article>
+          <article class="card"><h3>Three</h3><p class="muted">Then this.</p></article>
+          <article class="card"><h3>Four</h3><p class="muted">And so on.</p></article>
+          <article class="card"><h3>Five</h3><p class="muted">Capped at six steps.</p></article>
+          <article class="card"><h3>Six</h3><p class="muted">No script.</p></article>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

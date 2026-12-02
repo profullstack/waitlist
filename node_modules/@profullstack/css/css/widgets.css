@@ -1,0 +1,1399 @@
+/*
+ * Profullstack CSS: widgets layer.
+ *
+ * Composed interface pieces built from the same tokens: scrollers with
+ * previous/next arrows, a TV (10-foot) input mode, icon buttons with counts,
+ * menus, media rows, avatars, calendars, date and color pickers, switches,
+ * segmented controls, tabs, toasts, breadcrumbs, pagination, steps, stats,
+ * progress rings, ratings, drop zones, timelines and an inbox layout.
+ *
+ * Plain CSS. Anything that needs behaviour (paging a scroller, switching
+ * tabs, choosing a date) is the app's job; the examples show a few lines of
+ * script for each. Everything lives in the pf.widgets cascade layer, after
+ * pf.components and before pf.platform, so app rules still win.
+ */
+
+/* Registered so the scroller edge fades can animate (scroll-driven). */
+@property --pf-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --pf-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@layer pf.widgets {
+  /* ------------------------------------------------------------------
+   * Layout helper: justify a .cluster.
+   * ------------------------------------------------------------------ */
+
+  .cluster[data-justify="between"] { justify-content: space-between; }
+  .cluster[data-justify="end"] { justify-content: flex-end; }
+  .cluster[data-justify="center"] { justify-content: center; }
+
+  /* ------------------------------------------------------------------
+   * Scroller: any overflowing row (or column, data-axis="block").
+   * Put focusable items inside and keyboard, D-pad and touch all work:
+   * moving focus scrolls the item into view with room to spare.
+   * Wrap it in .scroller-frame with two <button data-scroll="prev|next">
+   * for visible arrows; the app pages the scroller when they are pressed.
+   * ------------------------------------------------------------------ */
+
+  .stack > :is(.segmented, .avatar-group, .rating, .ring, .swatches) { align-self: flex-start; }
+
+  .scroller {
+    display: flex;
+    gap: var(--pf-space-4);
+    list-style: none;
+    margin: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    padding: var(--pf-space-3) var(--pf-space-1) var(--pf-space-4);
+    scroll-padding-inline: var(--pf-scroller-inset, var(--pf-space-6));
+    scroll-snap-type: x proximity;
+    scrollbar-color: var(--pf-color-border) transparent;
+    scrollbar-width: thin;
+  }
+
+  .scroller > * {
+    flex: 0 0 var(--pf-scroller-item, 14rem);
+    min-inline-size: 0;
+    scroll-margin-inline: var(--pf-scroller-inset, var(--pf-space-6));
+    scroll-snap-align: start;
+  }
+
+  .scroller[data-axis="block"] {
+    flex-direction: column;
+    max-block-size: var(--pf-scroller-height, 24rem);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: var(--pf-space-1) var(--pf-space-3);
+    scroll-padding-block: var(--pf-space-4);
+    scroll-snap-type: y proximity;
+  }
+
+  .scroller[data-axis="block"] > * {
+    flex: 0 0 auto;
+    scroll-margin-block: var(--pf-space-4);
+  }
+
+  .scroller:focus-visible { outline-offset: -3px; }
+
+  /* Soft edges that show there is more to scroll, where scroll timelines exist. */
+  @supports (animation-timeline: scroll()) {
+    .scroller {
+      animation: pf-scroller-fade linear both;
+      animation-timeline: scroll(self inline);
+      mask-image: linear-gradient(to right, transparent, #000 var(--pf-fade-start), #000 calc(100% - var(--pf-fade-end)), transparent);
+    }
+
+    .scroller[data-axis="block"] {
+      animation-timeline: scroll(self block);
+      mask-image: linear-gradient(to bottom, transparent, #000 var(--pf-fade-start), #000 calc(100% - var(--pf-fade-end)), transparent);
+    }
+
+    .scroller:dir(rtl):not([data-axis="block"]) {
+      mask-image: linear-gradient(to left, transparent, #000 var(--pf-fade-start), #000 calc(100% - var(--pf-fade-end)), transparent);
+    }
+  }
+
+  @keyframes pf-scroller-fade {
+    0% { --pf-fade-start: 0px; --pf-fade-end: 3rem; }
+    8%, 92% { --pf-fade-start: 3rem; --pf-fade-end: 3rem; }
+    100% { --pf-fade-start: 3rem; --pf-fade-end: 0px; }
+  }
+
+  .scroller-frame {
+    position: relative;
+  }
+
+  .scroller-frame > [data-scroll] {
+    align-items: center;
+    background: var(--pf-color-surface);
+    block-size: 3rem;
+    border: 1px solid var(--pf-color-border);
+    border-radius: var(--pf-radius-pill);
+    box-shadow: var(--pf-shadow-md);
+    color: var(--pf-color-ink);
+    display: inline-flex;
+    font-size: 1.25rem;
+    inline-size: 3rem;
+    inset-block-start: 50%;
+    justify-content: center;
+    min-height: 0;
+    padding: 0;
+    position: absolute;
+    transition: opacity var(--pf-transition-fast), border-color var(--pf-transition-fast), color var(--pf-transition-fast);
+    translate: 0 -50%;
+    z-index: 2;
+  }
+
+  .scroller-frame > [data-scroll]:hover {
+    background: var(--pf-color-surface);
+    border-color: var(--pf-color-primary);
+    color: var(--pf-color-primary);
+  }
+
+  .scroller-frame > [data-scroll="prev"] { inset-inline-start: var(--pf-space-2); }
+  .scroller-frame > [data-scroll="next"] { inset-inline-end: var(--pf-space-2); }
+
+  .scroller-frame > [data-scroll]:disabled {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .scroller-frame:has(> .scroller[data-axis="block"]) > [data-scroll] {
+    inset-block-start: auto;
+    inset-inline: 50% auto;
+    translate: -50% 0;
+  }
+
+  .scroller-frame:has(> .scroller[data-axis="block"]) > [data-scroll="prev"] { inset-block-start: var(--pf-space-1); }
+  .scroller-frame:has(> .scroller[data-axis="block"]) > [data-scroll="next"] { inset-block-end: var(--pf-space-1); }
+
+  /* On mouse devices the arrows appear when the row is hovered or focused. */
+  @media (hover: hover) and (pointer: fine) {
+    .scroller-frame > [data-scroll]:not(:disabled) { opacity: 0; }
+
+    .scroller-frame:is(:hover, :focus-within) > [data-scroll]:not(:disabled) { opacity: 1; }
+  }
+
+  /* ------------------------------------------------------------------
+   * Tile: a focusable media card (poster, thumbnail, channel) for shelves
+   * and grids. The first child is the art; it zooms and rings on focus.
+   * data-shape="poster|square" (default landscape 16:9).
+   * ------------------------------------------------------------------ */
+
+  .tile {
+    border-radius: var(--pf-radius-md);
+    color: inherit;
+    display: grid;
+    gap: var(--pf-space-2);
+    outline: none;
+    text-decoration: none;
+  }
+
+  .tile > :first-child {
+    aspect-ratio: 16 / 9;
+    background: var(--pf-color-surface-raised);
+    block-size: auto;
+    border-radius: var(--pf-radius-md);
+    box-shadow: var(--pf-shadow-sm);
+    display: grid;
+    inline-size: 100%;
+    object-fit: cover;
+    outline: 3px solid transparent;
+    outline-offset: 3px;
+    overflow: hidden;
+    place-items: center;
+    transition: scale var(--pf-transition-normal), box-shadow var(--pf-transition-normal), outline-color var(--pf-transition-fast);
+  }
+
+  .tile[data-shape="poster"] > :first-child { aspect-ratio: 2 / 3; }
+  .tile[data-shape="square"] > :first-child { aspect-ratio: 1; }
+
+  .tile > :not(:first-child) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tile:hover > :first-child {
+    box-shadow: var(--pf-shadow-md);
+    scale: 1.03;
+  }
+
+  .tile:focus-visible > :first-child {
+    box-shadow: var(--pf-shadow-md);
+    outline-color: var(--pf-color-focus);
+    scale: 1.06;
+  }
+
+  .tile:focus-visible > :nth-child(2) { color: var(--pf-color-primary); }
+
+  .tile progress {
+    block-size: 0.3rem;
+    border-radius: var(--pf-radius-pill);
+    overflow: hidden;
+  }
+
+  /* ------------------------------------------------------------------
+   * TV / 10-foot mode: <html data-input="tv">. Bigger type and targets,
+   * an overscan-safe page inset, loud focus that also shows on older TV
+   * browsers without :focus-visible, and always-visible scroller arrows.
+   * TV browsers move focus with the remote's D-pad on their own.
+   * ------------------------------------------------------------------ */
+
+  :root[data-input="tv"] {
+    --pf-control-height: 3.5rem;
+    --pf-scroller-item: clamp(14rem, 18vw, 22rem);
+    --pf-scroller-inset: 5vw;
+    cursor: none;
+  }
+
+  :root[data-input="tv"] body {
+    font-size: clamp(1.1rem, 1.25vw, 1.75rem);
+    padding: max(3vh, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-right)) max(3vh, env(safe-area-inset-bottom)) max(5vw, env(safe-area-inset-left));
+  }
+
+  :root[data-input="tv"] :focus {
+    outline: 4px solid var(--pf-color-focus);
+    outline-offset: 4px;
+  }
+
+  :root[data-input="tv"] .tile:focus { outline: none; }
+
+  :root[data-input="tv"] .tile:focus > :first-child {
+    box-shadow: 0 0 0 4px var(--pf-color-focus), 0 24px 60px rgb(0 0 0 / 45%);
+    outline-color: transparent;
+    scale: 1.08;
+  }
+
+  :root[data-input="tv"] .tile:focus > :nth-child(2) { color: var(--pf-color-primary); }
+
+  :root[data-input="tv"] .scroller {
+    padding-block: var(--pf-space-5) var(--pf-space-6);
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+  }
+
+  :root[data-input="tv"] .scroller-frame > [data-scroll]:not(:disabled) { opacity: 1; }
+
+  /* The shelf whose row has focus is the one being read. */
+  :root[data-input="tv"] section:has(.scroller :focus) > :is(h2, h3) {
+    color: var(--pf-color-primary);
+  }
+
+  :root[data-input="tv"] section:has(.scroller):not(:has(:focus)) .tile > :first-child {
+    opacity: 0.82;
+  }
+
+  /* ------------------------------------------------------------------
+   * Icon button: a square <button> or link holding an SVG, with an
+   * aria-label. data-count draws a count bubble (cart, inbox, bell);
+   * keep the count in the label too ("Cart, 3 items").
+   * ------------------------------------------------------------------ */
+
+  .icon-button {
+    background: transparent;
+    block-size: var(--pf-control-height);
+    border: 1px solid transparent;
+    border-radius: var(--pf-radius-sm);
+    color: var(--pf-color-ink);
+    flex: none;
+    inline-size: var(--pf-control-height);
+    padding: 0;
+    position: relative;
+  }
+
+  .icon-button:hover {
+    background: color-mix(in srgb, var(--pf-color-ink) 8%, transparent);
+    color: var(--pf-color-ink);
+  }
+
+  .icon-button[aria-expanded="true"],
+  .icon-button:has(+ [popover]:popover-open) {
+    background: color-mix(in srgb, var(--pf-color-primary) 14%, transparent);
+    color: var(--pf-color-primary);
+  }
+
+  .icon-button > svg {
+    block-size: 1.35rem;
+    inline-size: 1.35rem;
+  }
+
+  .icon-button[data-count]::after {
+    align-items: center;
+    background: var(--pf-color-danger);
+    block-size: 1.25rem;
+    border: 2px solid var(--pf-color-canvas);
+    border-radius: var(--pf-radius-pill);
+    box-sizing: content-box;
+    color: #fff;
+    content: attr(data-count);
+    display: inline-flex;
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 760;
+    inset-block-start: -0.2rem;
+    inset-inline-end: -0.2rem;
+    justify-content: center;
+    line-height: 1;
+    min-inline-size: 0.85rem;
+    padding-inline: 0.2rem;
+    position: absolute;
+  }
+
+  .icon-button[data-count="0"]::after,
+  .icon-button[data-count=""]::after { display: none; }
+
+  /* ------------------------------------------------------------------
+   * Menu: a list of actions or links, usually inside a [popover] or
+   * <dialog>. <hr> separates groups; <kbd> pushes to the end of a row.
+   * ------------------------------------------------------------------ */
+
+  .menu {
+    display: grid;
+    gap: 2px;
+    list-style: none;
+    margin: 0;
+    min-inline-size: 13rem;
+    padding: 0;
+  }
+
+  .menu > li > :is(a, button),
+  .menu > li > label {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--pf-radius-sm);
+    color: var(--pf-color-ink);
+    display: flex;
+    font-weight: 520;
+    gap: var(--pf-space-3);
+    inline-size: 100%;
+    justify-content: flex-start;
+    margin: 0;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    text-align: start;
+    text-decoration: none;
+  }
+
+  .menu > li > :is(a, button):is(:hover, :focus-visible),
+  .menu > li > label:hover {
+    background: color-mix(in srgb, var(--pf-color-primary) 12%, transparent);
+    color: var(--pf-color-ink);
+  }
+
+  .menu > li > [aria-current]:not([aria-current="false"]) {
+    background: color-mix(in srgb, var(--pf-color-primary) 14%, transparent);
+    color: var(--pf-color-primary);
+    font-weight: 650;
+  }
+
+  .menu > li > [data-variant="danger"] { color: var(--pf-color-danger); }
+
+  .menu > li > [data-variant="danger"]:hover {
+    background: color-mix(in srgb, var(--pf-color-danger) 12%, transparent);
+    color: var(--pf-color-danger);
+  }
+
+  .menu svg {
+    block-size: 1.1rem;
+    flex: none;
+    inline-size: 1.1rem;
+    opacity: 0.8;
+  }
+
+  .menu :is(kbd, .badge) {
+    font-size: var(--pf-text-xs);
+    margin-inline-start: auto;
+  }
+
+  .menu > hr,
+  .menu > li[role="separator"] {
+    border: 0;
+    border-top: 1px solid var(--pf-color-border);
+    margin: var(--pf-space-1) 0;
+  }
+
+  .menu > li > :is(h2, h3, h4, small) {
+    color: var(--pf-color-ink-muted);
+    display: block;
+    font-size: var(--pf-text-xs);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: var(--pf-space-2) 0.75rem var(--pf-space-1);
+    text-transform: uppercase;
+  }
+
+  :where([popover]:has(> .menu)) { padding: var(--pf-space-1); }
+
+  /* ------------------------------------------------------------------
+   * Media row: art + body + aside, the shape of cart lines, messages,
+   * notifications and search results. data-truncate keeps body lines to
+   * one line each.
+   * ------------------------------------------------------------------ */
+
+  .media {
+    align-items: center;
+    color: inherit;
+    display: grid;
+    gap: var(--pf-space-3);
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    text-decoration: none;
+  }
+
+  .media > :nth-child(2) {
+    display: grid;
+    gap: 0.1rem;
+    min-inline-size: 0;
+  }
+
+  .media > :nth-child(3) {
+    color: var(--pf-color-ink-muted);
+    font-size: var(--pf-text-sm);
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .media[data-truncate] > :nth-child(2) > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .thumb {
+    aspect-ratio: 1;
+    background: var(--pf-color-surface-raised);
+    border: 1px solid var(--pf-color-border);
+    border-radius: var(--pf-radius-sm);
+    display: grid;
+    font-size: 1.5rem;
+    inline-size: 3.25rem;
+    object-fit: cover;
+    overflow: hidden;
+    place-items: center;
+  }
+
+  /* ------------------------------------------------------------------
+   * Avatar: an <img> or initials in a <span>. data-size="sm|lg".
+   * .avatar-group overlaps a row of them.
+   * ------------------------------------------------------------------ */
+
+  .avatar {
+    --pf-avatar: 2.5rem;
+    align-items: center;
+    background: color-mix(in srgb, var(--pf-color-primary) 18%, var(--pf-color-surface));
+    block-size: var(--pf-avatar);
+    border-radius: 50%;
+    color: var(--pf-color-primary);
+    display: inline-flex;
+    flex: none;
+    font-size: calc(var(--pf-avatar) * 0.38);
+    font-weight: 720;
+    inline-size: var(--pf-avatar);
+    justify-content: center;
+    letter-spacing: 0;
+    object-fit: cover;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .avatar[data-size="sm"] { --pf-avatar: 1.75rem; }
+  .avatar[data-size="lg"] { --pf-avatar: 3.75rem; }
+
+  .avatar-group { display: flex; }
+
+  .avatar-group > .avatar {
+    border: 2px solid var(--pf-color-surface);
+    box-sizing: content-box;
+  }
+
+  .avatar-group > .avatar + .avatar { margin-inline-start: calc(var(--pf-avatar) * -0.3); }
+
+  /* ------------------------------------------------------------------
+   * Calendar: a <table class="calendar"> month grid.
+   * Picker cells hold a <button>; aria-current="date" marks today,
+   * aria-pressed="true" the chosen day(s), data-in-range the days
+   * between, data-outside the neighbouring months.
+   * data-view="month" makes a full calendar display whose cells hold a
+   * <time> and .event chips.
+   * ------------------------------------------------------------------ */
+
+  .calendar {
+    border-collapse: separate;
+    border-spacing: 0 2px;
+    font-variant-numeric: tabular-nums;
+    min-inline-size: 16rem;
+    table-layout: fixed;
+  }
+
+  .calendar caption {
+    color: var(--pf-color-ink);
+    font-size: var(--pf-text-md);
+    font-weight: 680;
+    padding: 0 0 var(--pf-space-2);
+  }
+
+  .calendar abbr { text-decoration: none; }
+
+  .calendar th {
+    background: none;
+    border: 0;
+    color: var(--pf-color-ink-muted);
+    font-size: var(--pf-text-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: var(--pf-space-1) 0;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .calendar td {
+    border: 0;
+    padding: 0;
+    text-align: center;
+    vertical-align: top;
+  }
+
+  .calendar td > :is(button, a):not(.event) {
+    aspect-ratio: 1;
+    background: transparent;
+    border: 0;
+    border-radius: var(--pf-radius-sm);
+    color: var(--pf-color-ink);
+    font-weight: 520;
+    inline-size: 100%;
+    max-block-size: 2.75rem;
+    min-height: 0;
+    padding: 0;
+    text-decoration: none;
+  }
+
+  .calendar td > :is(button, a):not(.event):hover {
+    background: color-mix(in srgb, var(--pf-color-primary) 12%, transparent);
+    color: var(--pf-color-ink);
+  }
+
+  .calendar td[data-outside] > * { color: var(--pf-color-ink-muted); opacity: 0.55; }
+
+  .calendar :is(button, a, time)[aria-current="date"] {
+    box-shadow: inset 0 0 0 2px var(--pf-color-primary);
+    color: var(--pf-color-primary);
+    font-weight: 760;
+  }
+
+  .calendar td[data-in-range] > :is(button, a) {
+    background: color-mix(in srgb, var(--pf-color-primary) 14%, transparent);
+    border-radius: 0;
+  }
+
+  .calendar td > :is(button, a):not(.event)[aria-pressed="true"],
+  .calendar td > :is(button, a):not(.event)[aria-selected="true"] {
+    background: var(--pf-color-primary);
+    box-shadow: none;
+    color: var(--pf-color-on-primary);
+    font-weight: 700;
+  }
+
+  .calendar td > :is(button, a):not(.event):disabled,
+  .calendar td > :not(.event)[aria-disabled="true"] {
+    background: transparent;
+    opacity: 0.35;
+    text-decoration: line-through;
+  }
+
+  .calendar[data-view="month"] {
+    border-collapse: collapse;
+    border-spacing: 0;
+    min-inline-size: 0;
+  }
+
+  .calendar[data-view="month"] td {
+    block-size: clamp(5rem, 11vw, 7.5rem);
+    border: 1px solid var(--pf-color-border);
+    padding: var(--pf-space-1);
+    text-align: start;
+  }
+
+  .calendar[data-view="month"] td > time {
+    block-size: 1.9rem;
+    border-radius: var(--pf-radius-pill);
+    display: inline-grid;
+    font-size: var(--pf-text-sm);
+    font-weight: 620;
+    inline-size: 1.9rem;
+    margin-block-end: 0.15rem;
+    place-items: center;
+  }
+
+  .calendar[data-view="month"] td > time[aria-current="date"] {
+    background: var(--pf-color-primary);
+    box-shadow: none;
+    color: var(--pf-color-on-primary);
+  }
+
+  .calendar[data-view="month"] td:is(:first-child, :last-child) {
+    background: color-mix(in srgb, var(--pf-color-ink) 3%, transparent);
+  }
+
+  .event {
+    --pf-tone: var(--pf-color-primary);
+    background: color-mix(in srgb, var(--pf-tone) 15%, transparent);
+    border-inline-start: 3px solid var(--pf-tone);
+    border-radius: 0.3rem;
+    color: var(--pf-color-ink);
+    display: block;
+    font-size: var(--pf-text-xs);
+    font-weight: 600;
+    line-height: 1.35;
+    margin-block-start: 2px;
+    overflow: hidden;
+    padding: 0.12rem 0.4rem;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  a.event:hover {
+    background: color-mix(in srgb, var(--pf-tone) 26%, transparent);
+    color: var(--pf-color-ink);
+  }
+
+  :is(.event, .timeline > li)[data-tone="success"] { --pf-tone: var(--pf-color-success); }
+  :is(.event, .timeline > li)[data-tone="warning"] { --pf-tone: var(--pf-color-warning); }
+  :is(.event, .timeline > li)[data-tone="danger"] { --pf-tone: var(--pf-color-danger); }
+  :is(.event, .timeline > li)[data-tone="info"] { --pf-tone: var(--pf-color-info); }
+  :is(.event, .timeline > li)[data-tone="accent"] { --pf-tone: var(--pf-color-accent); }
+
+  /* Small screens: events collapse to coloured dots, still named for screen readers. */
+  @media (max-width: 40rem) {
+    .calendar[data-view="month"] .event {
+      background: var(--pf-tone);
+      block-size: 0.5rem;
+      border: 0;
+      border-radius: 50%;
+      display: inline-block;
+      font-size: 0;
+      inline-size: 0.5rem;
+      margin-inline-end: 2px;
+      padding: 0;
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Date and time inputs, field groups (joined controls, ranges, add-ons,
+   * quantity steppers).
+   * ------------------------------------------------------------------ */
+
+  :where(input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"])) {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(input)::-webkit-calendar-picker-indicator {
+    border-radius: 0.3rem;
+    cursor: pointer;
+    opacity: 0.7;
+    padding: 0.2rem;
+  }
+
+  :where(input)::-webkit-calendar-picker-indicator:hover {
+    background-color: color-mix(in srgb, var(--pf-color-primary) 14%, transparent);
+    opacity: 1;
+  }
+
+  .field-group {
+    align-items: stretch;
+    display: flex;
+  }
+
+  .field-group > * {
+    border-radius: 0;
+    margin: 0;
+  }
+
+  .field-group > :first-child {
+    border-end-start-radius: var(--pf-radius-sm);
+    border-start-start-radius: var(--pf-radius-sm);
+  }
+
+  .field-group > :last-child {
+    border-end-end-radius: var(--pf-radius-sm);
+    border-start-end-radius: var(--pf-radius-sm);
+  }
+
+  .field-group > :not(:first-child) { margin-inline-start: -1px; }
+
+  .field-group > :is(input, select) {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
+  .field-group > input[type="number"] {
+    flex: 0 0 4.5rem;
+    text-align: center;
+  }
+
+  .field-group > :focus-visible {
+    position: relative;
+    z-index: 1;
+  }
+
+  .field-group > :is(span, output) {
+    align-items: center;
+    background: var(--pf-color-surface-raised);
+    border: 1px solid var(--pf-color-border);
+    color: var(--pf-color-ink-muted);
+    display: inline-flex;
+    font-size: var(--pf-text-sm);
+    padding-inline: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .field-group > button:not([data-variant]) {
+    background: var(--pf-color-surface);
+    border-color: var(--pf-color-border);
+    color: var(--pf-color-ink);
+    min-inline-size: var(--pf-control-height);
+    padding-inline: 0.75rem;
+  }
+
+  .field-group > button:not([data-variant]):hover {
+    background: var(--pf-color-surface-raised);
+    color: var(--pf-color-primary);
+  }
+
+  /* ------------------------------------------------------------------
+   * Color: a native <input type="color"> as a swatch button, and
+   * .swatches: a radio group of preset colours, each radio carrying
+   * style="--swatch: #hex" and an aria-label. Selection is native.
+   * ------------------------------------------------------------------ */
+
+  :where(input[type="color"]) {
+    appearance: none;
+    background: var(--pf-color-surface);
+    block-size: var(--pf-control-height);
+    border: 1px solid var(--pf-color-border);
+    border-radius: var(--pf-radius-sm);
+    cursor: pointer;
+    inline-size: calc(var(--pf-control-height) * 1.4);
+    padding: 0.3rem;
+  }
+
+  :where(input[type="color"])::-webkit-color-swatch-wrapper { padding: 0; }
+
+  :where(input[type="color"])::-webkit-color-swatch {
+    border: 0;
+    border-radius: calc(var(--pf-radius-sm) - 0.2rem);
+  }
+
+  :where(input[type="color"])::-moz-color-swatch {
+    border: 0;
+    border-radius: calc(var(--pf-radius-sm) - 0.2rem);
+  }
+
+  .swatches {
+    border: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pf-space-2);
+    margin: 0;
+    padding: 0;
+  }
+
+  .swatches input[type="radio"] {
+    appearance: none;
+    background: var(--swatch, currentColor);
+    block-size: 2.25rem;
+    border: 2px solid color-mix(in srgb, var(--pf-color-ink) 14%, transparent);
+    border-radius: 50%;
+    cursor: pointer;
+    inline-size: 2.25rem;
+    margin: 0;
+    outline: 3px solid transparent;
+    outline-offset: 3px;
+    transition: scale var(--pf-transition-fast), outline-color var(--pf-transition-fast);
+  }
+
+  .swatches input[type="radio"]:hover { scale: 1.1; }
+
+  .swatches input[type="radio"]:checked {
+    border-color: var(--pf-color-surface);
+    outline-color: var(--swatch, var(--pf-color-primary));
+  }
+
+  .swatches input[type="radio"]:focus-visible { outline-color: var(--pf-color-focus); }
+
+  /* ------------------------------------------------------------------
+   * Switch: <input type="checkbox" role="switch">.
+   * ------------------------------------------------------------------ */
+
+  :where(input[type="checkbox"][role="switch"]) {
+    appearance: none;
+    background: color-mix(in srgb, var(--pf-color-ink) 22%, transparent);
+    block-size: 1.6rem;
+    border-radius: var(--pf-radius-pill);
+    cursor: pointer;
+    flex: none;
+    inline-size: 2.8rem;
+    margin: 0 0.55rem 0 0;
+    position: relative;
+    transition: background-color var(--pf-transition-fast);
+    vertical-align: middle;
+  }
+
+  :where(input[type="checkbox"][role="switch"])::before {
+    background: #fff;
+    block-size: 1.2rem;
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+    content: "";
+    inline-size: 1.2rem;
+    inset-block-start: 0.2rem;
+    inset-inline-start: 0.2rem;
+    position: absolute;
+    transition: translate var(--pf-transition-fast);
+  }
+
+  :where(input[type="checkbox"][role="switch"]:checked) { background: var(--pf-color-primary); }
+  :where(input[type="checkbox"][role="switch"]:checked)::before { translate: 1.2rem 0; }
+  :where(input[type="checkbox"][role="switch"]:checked:dir(rtl))::before { translate: -1.2rem 0; }
+  :where(input[type="checkbox"][role="switch"]:disabled) { opacity: 0.5; }
+
+  :where(label:has(> input[role="switch"])) {
+    align-items: center;
+    display: flex;
+    font-weight: 520;
+    margin: 0;
+  }
+
+  /* ------------------------------------------------------------------
+   * Segmented control: a radio group whose labels wrap their radios.
+   * <div class="segmented" role="radiogroup" aria-label="View">.
+   * ------------------------------------------------------------------ */
+
+  .segmented {
+    background: var(--pf-color-surface-raised);
+    border: 1px solid var(--pf-color-border);
+    border-radius: var(--pf-radius-md);
+    display: inline-flex;
+    gap: 0.2rem;
+    margin: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    padding: 0.2rem;
+    scrollbar-width: none;
+  }
+
+  .segmented > label {
+    align-items: center;
+    border-radius: var(--pf-radius-sm);
+    color: var(--pf-color-ink-muted);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: var(--pf-text-sm);
+    font-weight: 620;
+    gap: var(--pf-space-2);
+    margin: 0;
+    padding: 0.45rem 0.9rem;
+    position: relative;
+    transition: background-color var(--pf-transition-fast), color var(--pf-transition-fast);
+    white-space: nowrap;
+  }
+
+  .segmented > label:hover { color: var(--pf-color-ink); }
+
+  .segmented > label > input {
+    appearance: none;
+    block-size: 100%;
+    cursor: pointer;
+    inline-size: 100%;
+    inset: 0;
+    margin: 0;
+    position: absolute;
+  }
+
+  .segmented > label:has(> input:checked) {
+    background: var(--pf-color-surface);
+    box-shadow: var(--pf-shadow-sm);
+    color: var(--pf-color-ink);
+  }
+
+  .segmented > label:has(> input:focus-visible) {
+    outline: 3px solid var(--pf-color-focus);
+    outline-offset: 1px;
+  }
+
+  .segmented > label > input:focus-visible { outline: none; }
+
+  /* ------------------------------------------------------------------
+   * Tabs: role="tablist" > button role="tab" aria-selected aria-controls,
+   * panels role="tabpanel". The app switches aria-selected and hidden.
+   * ------------------------------------------------------------------ */
+
+  [role="tablist"] {
+    border-bottom: 1px solid var(--pf-color-border);
+    display: flex;
+    gap: var(--pf-space-1);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  [role="tab"] {
+    background: transparent;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: var(--pf-radius-sm) var(--pf-radius-sm) 0 0;
+    color: var(--pf-color-ink-muted);
+    font-weight: 620;
+    margin-bottom: -1px;
+    padding: 0.6rem 1rem;
+    white-space: nowrap;
+  }
+
+  [role="tab"]:hover {
+    background: color-mix(in srgb, var(--pf-color-ink) 5%, transparent);
+    color: var(--pf-color-ink);
+  }
+
+  [role="tab"][aria-selected="true"] {
+    border-bottom-color: var(--pf-color-primary);
+    color: var(--pf-color-primary);
+  }
+
+  [role="tabpanel"] { padding-block: var(--pf-space-4); }
+
+  /* ------------------------------------------------------------------
+   * Toasts: a fixed live region (role="status") of .alert children.
+   * ------------------------------------------------------------------ */
+
+  .toasts {
+    display: grid;
+    gap: var(--pf-space-2);
+    inline-size: min(24rem, calc(100vw - 2rem));
+    inset-block-end: var(--pf-space-4);
+    inset-inline-end: var(--pf-space-4);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    pointer-events: none;
+    position: fixed;
+    z-index: 50;
+  }
+
+  .toasts > * {
+    animation: pf-toast-in 260ms ease both;
+    box-shadow: var(--pf-shadow-md);
+    pointer-events: auto;
+  }
+
+  @keyframes pf-toast-in {
+    from { opacity: 0; translate: 0 0.75rem; }
+  }
+
+  /* ------------------------------------------------------------------
+   * Breadcrumbs, pagination, steps.
+   * ------------------------------------------------------------------ */
+
+  .breadcrumbs :is(ol, ul) {
+    display: flex;
+    flex-wrap: wrap;
+    font-size: var(--pf-text-sm);
+    gap: var(--pf-space-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .breadcrumbs li + li::before {
+    color: var(--pf-color-ink-muted);
+    content: "/" / "";
+    margin-inline-end: var(--pf-space-2);
+  }
+
+  .breadcrumbs [aria-current="page"] {
+    color: var(--pf-color-ink);
+    font-weight: 620;
+    text-decoration: none;
+  }
+
+  .pagination :is(ol, ul) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .pagination li > :is(a, span) {
+    align-items: center;
+    background: var(--pf-color-surface);
+    block-size: 2.5rem;
+    border: 1px solid var(--pf-color-border);
+    border-radius: var(--pf-radius-sm);
+    color: var(--pf-color-ink);
+    display: inline-flex;
+    font-variant-numeric: tabular-nums;
+    justify-content: center;
+    min-inline-size: 2.5rem;
+    padding: 0 0.65rem;
+    text-decoration: none;
+  }
+
+  .pagination li > span {
+    background: transparent;
+    border-color: transparent;
+    color: var(--pf-color-ink-muted);
+  }
+
+  .pagination li > a:hover {
+    border-color: var(--pf-color-primary);
+    color: var(--pf-color-primary);
+  }
+
+  .pagination li > a[aria-current="page"] {
+    background: var(--pf-color-primary);
+    border-color: var(--pf-color-primary);
+    color: var(--pf-color-on-primary);
+    font-weight: 700;
+  }
+
+  .pagination li > a[aria-disabled="true"] {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  .steps {
+    counter-reset: pf-step;
+    display: flex;
+    gap: var(--pf-space-3);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .steps > li {
+    border-top: 4px solid var(--pf-color-border);
+    color: var(--pf-color-ink-muted);
+    counter-increment: pf-step;
+    display: grid;
+    flex: 1;
+    font-size: var(--pf-text-sm);
+    font-weight: 620;
+    gap: 0.15rem;
+    padding-top: var(--pf-space-2);
+  }
+
+  .steps > li::before {
+    content: "Step " counter(pf-step);
+    font-size: var(--pf-text-xs);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .steps > li[data-state="done"] {
+    border-top-color: color-mix(in srgb, var(--pf-color-primary) 55%, transparent);
+    color: var(--pf-color-ink);
+  }
+
+  .steps > li[aria-current="step"] {
+    border-top-color: var(--pf-color-primary);
+    color: var(--pf-color-primary);
+  }
+
+  /* ------------------------------------------------------------------
+   * Skeleton, stat, progress ring, rating, drop zone, timeline.
+   * ------------------------------------------------------------------ */
+
+  .skeleton {
+    animation: pf-shimmer 1.4s linear infinite;
+    background: linear-gradient(90deg,
+      color-mix(in srgb, var(--pf-color-ink) 7%, transparent) 0%,
+      color-mix(in srgb, var(--pf-color-ink) 14%, transparent) 50%,
+      color-mix(in srgb, var(--pf-color-ink) 7%, transparent) 100%) 0 0 / 200% 100%;
+    border-radius: var(--pf-radius-sm);
+    color: transparent;
+    display: block;
+    min-block-size: 1em;
+    user-select: none;
+  }
+
+  @keyframes pf-shimmer {
+    to { background-position: -200% 0; }
+  }
+
+  .stat {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .stat > :first-child {
+    color: var(--pf-color-ink-muted);
+    font-size: var(--pf-text-sm);
+    font-weight: 620;
+  }
+
+  .stat > strong {
+    font-size: clamp(1.8rem, 3vw, 2.6rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: 720;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+  }
+
+  [data-trend] { font-size: var(--pf-text-sm); font-weight: 650; }
+  [data-trend="up"] { color: var(--pf-color-success); }
+  [data-trend="down"] { color: var(--pf-color-danger); }
+  [data-trend="up"]::before { content: "▲ " / ""; }
+  [data-trend="down"]::before { content: "▼ " / ""; }
+
+  .ring {
+    --pf-tone: var(--pf-color-primary);
+    --pf-ring: 5rem;
+    --value: 0;
+    align-items: center;
+    background:
+      radial-gradient(closest-side, var(--pf-color-surface) 79%, transparent 80% 100%),
+      conic-gradient(var(--pf-tone) calc(var(--value) * 1%), color-mix(in srgb, var(--pf-color-ink) 10%, transparent) 0);
+    block-size: var(--pf-ring);
+    border-radius: 50%;
+    display: inline-flex;
+    flex: none;
+    font-size: calc(var(--pf-ring) * 0.24);
+    font-variant-numeric: tabular-nums;
+    font-weight: 720;
+    inline-size: var(--pf-ring);
+    justify-content: center;
+  }
+
+  .ring[data-size="sm"] { --pf-ring: 3rem; }
+  .ring[data-size="lg"] { --pf-ring: 8rem; }
+  .ring[data-tone="success"] { --pf-tone: var(--pf-color-success); }
+  .ring[data-tone="warning"] { --pf-tone: var(--pf-color-warning); }
+  .ring[data-tone="danger"] { --pf-tone: var(--pf-color-danger); }
+
+  /* Stars: radios in reverse order (5 down to 1) inside .rating; native selection. */
+  .rating {
+    border: 0;
+    display: inline-flex;
+    flex-direction: row-reverse;
+    gap: 0.15rem;
+    justify-content: flex-end;
+    margin: 0;
+    padding: 0;
+  }
+
+  .rating input {
+    appearance: none;
+    background: color-mix(in srgb, var(--pf-color-ink) 22%, transparent);
+    block-size: 1.9rem;
+    cursor: pointer;
+    inline-size: 1.9rem;
+    margin: 0;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: background-color var(--pf-transition-fast), scale var(--pf-transition-fast);
+  }
+
+  .rating input:checked,
+  .rating input:checked ~ input { background: var(--pf-color-accent); }
+
+  @media (hover: hover) {
+    .rating:hover input:not(:hover):not(:hover ~ input) { background: color-mix(in srgb, var(--pf-color-ink) 22%, transparent); }
+
+    .rating input:hover,
+    .rating input:hover ~ input { background: var(--pf-color-accent); }
+
+    .rating input:hover { scale: 1.12; }
+  }
+
+  .rating input:focus-visible {
+    background: var(--pf-color-focus);
+    outline: none;
+  }
+
+  /* A <label class="dropzone"> around <input type="file">: click or drop. */
+  .dropzone {
+    align-content: center;
+    background: var(--pf-color-surface);
+    border: 2px dashed var(--pf-color-border);
+    border-radius: var(--pf-radius-md);
+    color: var(--pf-color-ink-muted);
+    cursor: pointer;
+    display: grid;
+    font-weight: 520;
+    gap: var(--pf-space-2);
+    justify-items: center;
+    margin: 0;
+    min-block-size: 10rem;
+    padding: var(--pf-space-6);
+    position: relative;
+    text-align: center;
+    transition: border-color var(--pf-transition-fast), background-color var(--pf-transition-fast);
+  }
+
+  .dropzone:hover,
+  .dropzone:focus-within {
+    background: color-mix(in srgb, var(--pf-color-primary) 6%, var(--pf-color-surface));
+    border-color: var(--pf-color-primary);
+    color: var(--pf-color-ink);
+  }
+
+  .dropzone:has(input:focus-visible) {
+    outline: 3px solid var(--pf-color-focus);
+    outline-offset: 3px;
+  }
+
+  .dropzone > input[type="file"] {
+    cursor: pointer;
+    inset: 0;
+    opacity: 0;
+    position: absolute;
+  }
+
+  .dropzone svg {
+    block-size: 2rem;
+    color: var(--pf-color-primary);
+    inline-size: 2rem;
+  }
+
+  .timeline {
+    border-inline-start: 2px solid var(--pf-color-border);
+    display: grid;
+    gap: var(--pf-space-4);
+    list-style: none;
+    margin: 0 0 0 0.5rem;
+    padding: 0;
+  }
+
+  .timeline > li {
+    --pf-tone: var(--pf-color-primary);
+    display: grid;
+    gap: 0.1rem;
+    padding-inline-start: var(--pf-space-5);
+    position: relative;
+  }
+
+  .timeline > li::before {
+    background: var(--pf-color-surface);
+    block-size: 1rem;
+    border: 3px solid var(--pf-tone);
+    border-radius: 50%;
+    content: "";
+    inline-size: 1rem;
+    inset-block-start: 0.3rem;
+    inset-inline-start: calc(-0.5rem - 1px);
+    position: absolute;
+  }
+
+  .timeline time {
+    color: var(--pf-color-ink-muted);
+    font-size: var(--pf-text-xs);
+    font-weight: 650;
+  }
+
+  /* ------------------------------------------------------------------
+   * Inbox: three panes, nav, message list, reading pane. Each pane
+   * scrolls on its own; narrow screens stack them.
+   * <div class="inbox"><nav>…</nav><section>…</section><article>…</article></div>
+   * ------------------------------------------------------------------ */
+
+  .inbox {
+    background: var(--pf-color-surface);
+    block-size: var(--pf-inbox-height, min(80vh, 46rem));
+    border: 1px solid var(--pf-color-border);
+    border-radius: var(--pf-radius-lg);
+    display: grid;
+    grid-template-columns: minmax(11rem, 14rem) minmax(16rem, 24rem) minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .inbox > * {
+    min-block-size: 0;
+    min-inline-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .inbox > * + * { border-inline-start: 1px solid var(--pf-color-border); }
+
+  .inbox > nav {
+    background: color-mix(in srgb, var(--pf-color-ink) 2.5%, var(--pf-color-surface));
+    padding: var(--pf-space-3);
+  }
+
+  .inbox > :is(section, article) > header {
+    background: var(--pf-color-surface);
+    border-bottom: 1px solid var(--pf-color-border);
+    inset-block-start: 0;
+    padding: var(--pf-space-3) var(--pf-space-4);
+    position: sticky;
+    z-index: 1;
+  }
+
+  .inbox > section > :is(ul, ol) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .inbox > section .media {
+    align-items: start;
+    border-bottom: 1px solid var(--pf-color-border);
+    padding: var(--pf-space-3) var(--pf-space-4) var(--pf-space-3) var(--pf-space-5);
+    transition: background-color var(--pf-transition-fast);
+  }
+
+  .inbox > section .media:hover { background-color: color-mix(in srgb, var(--pf-color-ink) 4%, transparent); }
+
+  .inbox > section .media:focus-visible { outline-offset: -3px; }
+
+  .inbox > section .media[aria-current="true"] {
+    background-color: color-mix(in srgb, var(--pf-color-primary) 12%, transparent);
+    box-shadow: inset 3px 0 0 var(--pf-color-primary);
+  }
+
+  .inbox > section .media[data-unread] {
+    background-image: radial-gradient(circle at 0.7rem 1.35rem, var(--pf-color-primary) 0.24rem, transparent 0.27rem);
+  }
+
+  .inbox > section .media[data-unread] > :nth-child(2) > :first-child { font-weight: 760; }
+
+  .inbox > section .media[data-unread] > :nth-child(3) {
+    color: var(--pf-color-primary);
+    font-weight: 650;
+  }
+
+  .inbox > article {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pf-space-5);
+  }
+
+  .inbox > article > :not(header) { padding-inline: clamp(1rem, 3vw, 2rem); }
+  .inbox > article > :last-child { padding-block-end: var(--pf-space-6); }
+
+  @media (max-width: 64rem) {
+    .inbox {
+      grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .inbox > nav {
+      border-bottom: 1px solid var(--pf-color-border);
+      grid-column: 1 / -1;
+      overflow-x: auto;
+      padding: var(--pf-space-2);
+    }
+
+    .inbox > nav .menu { display: flex; min-inline-size: 0; }
+    .inbox > nav .menu > li > * { white-space: nowrap; }
+    .inbox > nav .menu > li > :is(h2, h3, h4, small),
+    .inbox > nav .menu > hr { display: none; }
+    .inbox > nav + * { border-inline-start: 0; }
+  }
+
+  @media (max-width: 44rem) {
+    .inbox {
+      block-size: auto;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+    }
+
+    .inbox > * + * {
+      border-inline-start: 0;
+      border-top: 1px solid var(--pf-color-border);
+    }
+
+    .inbox > section { max-block-size: 60vh; }
+  }
+}

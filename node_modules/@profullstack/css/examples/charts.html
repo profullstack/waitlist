@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Charts — @profullstack/css example</title>
+    <meta name="description" content="An analytics dashboard drawn with @profullstack/charts and styled by @profullstack/css. Charts read the css tokens, so light, dark and data-theme just work.">
+    <link rel="stylesheet" href="../css/profullstack.css">
+    <style>
+      .app-header { border-bottom: 1px solid var(--pf-color-border); }
+      .app-header .container { align-items: center; display: flex; flex-wrap: wrap; gap: var(--pf-space-3); justify-content: space-between; min-height: 4.5rem; }
+      .app-header a { text-decoration: none; }
+      .main-content { padding-block: clamp(2rem, 6vw, 4.5rem); }
+      .chart { min-height: 220px; }
+      .chart[data-size="sm"] { min-height: 110px; }
+      .chart[data-size="lg"] { min-height: 420px; }
+      .wide { grid-column: 1 / -1; }
+      .card h2 { font-size: var(--pf-text-lg); }
+      .table-wrap { overflow-x: auto; }
+      .table-wrap table { min-width: 36rem; }
+      td .spark { display: inline-block; width: 120px; }
+      .num { font-variant-numeric: tabular-nums; text-align: end; }
+    </style>
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="container">
+        <a href="index.html"><strong>Ledgerline</strong></a>
+        <div class="segmented" role="radiogroup" aria-label="Theme">
+          <label><input type="radio" name="theme" value="system" checked> System</label>
+          <label><input type="radio" name="theme" value="light"> Light</label>
+          <label><input type="radio" name="theme" value="dark"> Dark</label>
+        </div>
+      </div>
+    </header>
+
+    <main class="container stack main-content">
+      <header class="stack" data-space="sm">
+        <p class="eyebrow">Examples / Charts</p>
+        <h1>Revenue analytics</h1>
+        <p class="muted prose">Every chart here is <a href="https://profullstack.com/charts/">@profullstack/charts</a> with no theme CSS of its own. The charts read the <code>--pf-*</code> tokens, so switching the theme above repaints them, the canvas trading chart included. Each chart has a keyboard-focusable plot, a screen-reader summary and a data table. The numbers are made up.</p>
+      </header>
+
+      <section class="grid" data-columns="4" aria-label="Key numbers">
+        <article class="card"><div class="chart" data-size="sm" id="kpi-mrr"></div></article>
+        <article class="card"><div class="chart" data-size="sm" id="kpi-users"></div></article>
+        <article class="card"><div class="chart" data-size="sm" id="kpi-churn"></div></article>
+        <article class="card"><div class="chart" data-size="sm" id="kpi-conv"></div></article>
+      </section>
+
+      <section class="grid" data-columns="3" aria-label="Charts">
+        <article class="card stack wide">
+          <div class="cluster" data-justify="between">
+            <h2>Revenue and costs</h2>
+            <span class="badge" data-tone="success">+18% YoY</span>
+          </div>
+          <div class="chart" id="revenue"></div>
+        </article>
+
+        <article class="card stack">
+          <h2>Plan mix</h2>
+          <div class="chart" id="plans"></div>
+        </article>
+        <article class="card stack">
+          <h2>Signups by channel</h2>
+          <div class="chart" id="channels"></div>
+        </article>
+        <article class="card stack">
+          <h2>Uptime this month</h2>
+          <div class="chart" id="uptime"></div>
+        </article>
+
+        <article class="card stack">
+          <h2>Trial funnel</h2>
+          <div class="chart" id="funnel"></div>
+        </article>
+        <article class="card stack">
+          <h2>Response time by region</h2>
+          <div class="chart" id="latency"></div>
+        </article>
+        <article class="card stack">
+          <h2>Revenue by country</h2>
+          <div class="chart" id="countries"></div>
+        </article>
+        <article class="card stack wide">
+          <h2>Where MRR moved</h2>
+          <div class="chart" id="waterfall"></div>
+        </article>
+
+        <article class="card stack wide">
+          <h2>Deploys per day</h2>
+          <div class="chart" id="deploys"></div>
+        </article>
+
+        <article class="card stack wide">
+          <div class="cluster" data-justify="between">
+            <div class="stack" data-space="sm">
+              <h2>LDG/USD</h2>
+              <p class="muted">A simulated live price feed: one tick a second updates the forming candle.</p>
+            </div>
+            <button type="button" data-variant="secondary" id="feed" aria-pressed="true">Pause feed</button>
+          </div>
+          <div class="chart" data-size="lg" id="price"></div>
+        </article>
+      </section>
+
+      <section class="card stack" aria-labelledby="products-h">
+        <h2 id="products-h">Top products</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Product</th><th scope="col" class="num">Revenue</th><th scope="col">Last 12 weeks</th><th scope="col">Status</th></tr></thead>
+            <tbody id="products"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script type="module">
+      import $ from 'https://unpkg.com/@profullstack/charts@0.3.0/dist/charts.js';
+
+      // Theme switch: data-theme on <html> is all @profullstack/css (and so the charts) needs.
+      for (const input of document.querySelectorAll('input[name="theme"]')) {
+        input.addEventListener('change', () => {
+          if (input.value === 'system') document.documentElement.removeAttribute('data-theme');
+          else document.documentElement.dataset.theme = input.value;
+        });
+      }
+
+      // Seeded random numbers, so the page looks the same on every load.
+      let seed = 7;
+      const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const weeks = (start, drift) => Array.from({ length: 12 }, (_, i) => Math.round(start * (1 + drift * i + (rand() - 0.5) * 0.12)));
+
+      $('#kpi-mrr').chart('stat', { value: 48200, previous: 42900, trend: weeks(40000, 0.02) }, { title: 'MRR', prefix: '$' });
+      $('#kpi-users').chart('stat', { value: 12840, previous: 11910, trend: weeks(11000, 0.015) }, { title: 'Active users' });
+      $('#kpi-churn').chart('stat', { value: 2.1, previous: 2.6, trend: [3.1, 2.9, 3, 2.8, 2.7, 2.6, 2.6, 2.4, 2.3, 2.2, 2.2, 2.1] }, { title: 'Churn', suffix: '%', goodWhen: 'down' });
+      $('#kpi-conv').chart('stat', { value: 6.4, previous: 6.9, trend: [7.2, 7, 7.1, 6.9, 6.8, 6.9, 6.7, 6.6, 6.6, 6.5, 6.4, 6.4] }, { title: 'Trial conversion', suffix: '%' });
+
+      $('#revenue').chart('area', months.map((month, i) => ({
+        month,
+        revenue: Math.round(31000 + i * 1600 + rand() * 2500),
+        costs: Math.round(21000 + i * 700 + rand() * 1800),
+      })), { title: 'Revenue and costs by month', smooth: true, format: '$,.0f', labels: { revenue: 'Revenue', costs: 'Costs' } });
+
+      $('#plans').chart('donut', { Starter: 412, Team: 268, Business: 97, Enterprise: 14 }, { title: 'Customers by plan' });
+
+      $('#channels').chart('bar', months.slice(6).map((month) => ({
+        month,
+        search: Math.round(180 + rand() * 90),
+        referral: Math.round(90 + rand() * 60),
+        social: Math.round(40 + rand() * 50),
+      })), { title: 'Signups by channel, last 6 months', stacked: true });
+
+      $('#uptime').chart('gauge', { value: 99.93, min: 99, max: 100 }, {
+        title: 'Uptime, percent', label: 'Uptime',
+        bands: [{ to: 99.5, color: 'var(--pf-color-danger)' }, { to: 99.9, color: 'var(--pf-color-warning)' }, { to: 100, color: 'var(--pf-color-success)' }],
+      });
+
+      $('#funnel').chart('funnel', { 'Visited pricing': 18400, 'Started trial': 2210, 'Invited team': 1130, 'Paid': 142 }, { title: 'Trial funnel, last 30 days' });
+
+      $('#waterfall').chart('waterfall', { New: 6400, Expansion: 2100, Contraction: -900, Churn: -1300 }, { title: 'MRR movement this month', start: 42900, total: true, totalLabel: 'Now', format: '$,.0f' });
+
+      $('#countries').chart('treemap', { 'United States': 21400, Germany: 6900, 'United Kingdom': 5200, Canada: 3800, France: 3100, Japan: 2600, Brazil: 1900, Other: 3300 }, { title: 'MRR by country', format: '$,.0f' });
+
+      $('#latency').chart('boxplot', {
+        'US East': Array.from({ length: 60 }, () => 80 + rand() * 60 + (rand() > 0.95 ? 120 : 0)),
+        'EU West': Array.from({ length: 60 }, () => 95 + rand() * 70),
+        'AP South': Array.from({ length: 60 }, () => 140 + rand() * 90 + (rand() > 0.93 ? 160 : 0)),
+      }, { title: 'Response time in ms by region' });
+
+      const today = new Date();
+      const deploys = {};
+      for (let d = 0; d < 180; d++) {
+        const day = new Date(today); day.setDate(day.getDate() - d);
+        const weekend = day.getDay() === 0 || day.getDay() === 6;
+        const n = Math.floor(rand() * (weekend ? 2 : 7));
+        if (n) deploys[day.toISOString().slice(0, 10)] = n;
+      }
+      $('#deploys').chart('calendar', deploys, { title: 'Deploys per day, last 6 months', unit: 'deploys', from: new Date(today.getTime() - 179 * 864e5), to: today });
+
+      // Simulated price feed for the trading chart.
+      let t = Date.now() - 120 * 60_000, last = 42.5;
+      const bars = Array.from({ length: 120 }, () => {
+        const open = last, close = Math.max(1, open + (rand() - 0.48) * 0.8);
+        const bar = { time: t, open, high: Math.max(open, close) + rand() * 0.3, low: Math.min(open, close) - rand() * 0.3, close, volume: Math.round(200 + rand() * 900) };
+        t += 60_000; last = close;
+        return bar;
+      });
+      const price = $('#price').chart('candlestick', bars, { title: 'LDG/USD, 1 minute (simulated)', indicators: ['volume', 'sma:20', 'ema:50'] });
+      let feed = setInterval(tick, 1000);
+      function tick() { last = Math.max(1, last + (Math.random() - 0.48) * 0.25); price.push({ price: last, volume: Math.round(Math.random() * 40) }); }
+      document.getElementById('feed').addEventListener('click', (e) => {
+        const on = e.currentTarget.getAttribute('aria-pressed') === 'true';
+        if (on) clearInterval(feed); else feed = setInterval(tick, 1000);
+        e.currentTarget.setAttribute('aria-pressed', String(!on));
+        e.currentTarget.textContent = on ? 'Resume feed' : 'Pause feed';
+      });
+
+      // Sparklines inside a plain table.
+      const products = [['Ledger Pro', 182400, 0.03, 'success', 'Growing'], ['Invoices', 96100, 0.01, 'success', 'Steady'], ['Payroll add-on', 41700, -0.015, 'warning', 'Slipping'], ['Legacy API', 8300, -0.04, 'danger', 'Sunsetting']];
+      const tbody = document.getElementById('products');
+      for (const [name, revenue, drift, tone, status] of products) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<th scope="row">${name}</th><td class="num">$${revenue.toLocaleString('en-US')}</td><td><span class="spark"></span></td><td><span class="badge" data-tone="${tone}">${status}</span></td>`;
+        tbody.append(tr);
+        $(tr.querySelector('.spark')).chart('sparkline', weeks(revenue / 12, drift), { title: `${name}, weekly revenue` });
+      }
+    </script>
+  </body>
+</html>

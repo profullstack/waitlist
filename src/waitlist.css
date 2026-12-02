@@ -1,0 +1,16 @@
+/* @profullstack/waitlist: page layer on top of @profullstack/css tokens (--pf-*). */
+.waitlist-page { min-height: 100dvh; display: flex; flex-direction: column; }
+.waitlist-page > main { flex: 1; }
+.waitlist-hero { padding-block: clamp(2.5rem, 8vw, 6rem) 2rem; }
+.waitlist-hero h1 { font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.05; letter-spacing: -0.02em; margin: 0; overflow-wrap: anywhere; }
+.waitlist-hero .waitlist-tagline { font-size: clamp(1.1rem, 2.4vw, 1.45rem); color: var(--pf-color-muted, inherit); max-width: 40rem; }
+.waitlist-kicker { font-family: var(--pf-font-mono, ui-monospace, monospace); font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.waitlist-form .field-group { max-width: 34rem; }
+.waitlist-form .field-group input { flex: 1; min-width: 0; }
+.waitlist-points li { margin-block: 0.35rem; }
+.waitlist-stats [data-empty] { color: var(--pf-color-muted, inherit); margin: 0; }
+.waitlist-meta { font-size: 0.9rem; color: var(--pf-color-muted, inherit); }
+
+/* Looks (neon, matrix, terminal, amber, synthwave, geocities, vaporwave) come from
+   @profullstack/css/looks: <html data-look="...">. Only page tweaks live here. */
+[data-look] .waitlist-hero h1 { font-size: clamp(2.2rem, 7vw, 4.5rem); }

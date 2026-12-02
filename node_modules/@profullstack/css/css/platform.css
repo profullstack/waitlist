@@ -1,0 +1,380 @@
+/*
+ * Profullstack CSS: platform layer.
+ *
+ * The newest native CSS, applied to the same semantic markup and the same
+ * small vocabulary. Every rule is progressive enhancement: a browser that
+ * lacks a feature keeps the 0.1 baseline from profullstack.css, and nothing
+ * here hides content or depends on JavaScript.
+ *
+ * Everything lives in the pf.platform cascade layer, after pf.components and
+ * before pf.utilities, so any unlayered app rule still wins.
+ */
+
+@layer pf.platform {
+  /* ------------------------------------------------------------------
+   * Page-level
+   * ------------------------------------------------------------------ */
+
+  :root {
+    /* Lets transitions run to and from height: auto (details, disclosures). */
+    interpolate-size: allow-keywords;
+  }
+
+  html {
+    /* No layout jump when a dialog locks scrolling or content grows past the fold. */
+    scrollbar-gutter: stable;
+    scrollbar-color: var(--pf-color-border) transparent;
+  }
+
+  /* Scroll lock while a modal dialog is open, no script needed. */
+  :where(html:has(dialog[open]:modal)) {
+    overflow: hidden;
+  }
+
+  /* Cross-document view transitions: same-origin page loads cross-fade. */
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+      navigation: auto;
+    }
+  }
+
+  /* Hanging quotes and tighter CJK punctuation in long text. */
+  :where(.prose, blockquote) {
+    hanging-punctuation: first allow-end last;
+    text-spacing-trim: trim-start;
+  }
+
+  /* ------------------------------------------------------------------
+   * Corners: one token reshapes every surface.
+   * --pf-corner-shape: round (default) | squircle | bevel | scoop | notch
+   * ------------------------------------------------------------------ */
+
+  :where(.card, .surface, .alert, .badge, .carousel > *,
+    button, .button, input, select, textarea, fieldset,
+    dialog, [popover]) {
+    corner-shape: var(--pf-corner-shape, round);
+  }
+
+  /* ------------------------------------------------------------------
+   * Optical text alignment: trim the line box to cap height so labels sit
+   * dead-centre in buttons and badges.
+   * ------------------------------------------------------------------ */
+
+  @supports (text-box: trim-both cap alphabetic) {
+    :where(button, input[type="submit"], input[type="button"], input[type="reset"], .button) {
+      text-box: trim-both cap alphabetic;
+    }
+
+    .badge {
+      padding-block: 0.4rem;
+      text-box: trim-both cap alphabetic;
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Forms
+   * ------------------------------------------------------------------ */
+
+  /* Errors appear after the person has interacted, not on page load. */
+  :where(input:user-invalid, select:user-invalid, textarea:user-invalid) {
+    border-color: var(--pf-color-danger);
+  }
+
+  /* Textareas without an explicit rows attribute grow with their content. */
+  @supports (field-sizing: content) {
+    :where(textarea:not([rows])) {
+      field-sizing: content;
+      max-block-size: 24rem;
+      min-block-size: 8rem;
+    }
+  }
+
+  /* Customizable <select>: a themed picker instead of the OS popup. */
+  @supports (appearance: base-select) {
+    :where(select:not([multiple]):not([size])),
+    :where(select:not([multiple]):not([size]))::picker(select) {
+      appearance: base-select;
+    }
+
+    :where(select:not([multiple]):not([size])) {
+      align-items: center;
+      display: flex;
+      gap: var(--pf-space-2);
+      justify-content: space-between;
+    }
+
+    :where(select:not([multiple]):not([size]))::picker-icon {
+      color: var(--pf-color-ink-muted);
+      transition: rotate var(--pf-transition-fast);
+    }
+
+    :where(select:not([multiple]):not([size])):open::picker-icon {
+      rotate: 180deg;
+    }
+
+    :where(select:not([multiple]):not([size]))::picker(select) {
+      background: var(--pf-color-surface);
+      border: 1px solid var(--pf-color-border);
+      border-radius: var(--pf-radius-sm);
+      box-shadow: var(--pf-shadow-md);
+      color: var(--pf-color-ink);
+      margin-block: var(--pf-space-1);
+      padding: var(--pf-space-1);
+      corner-shape: var(--pf-corner-shape, round);
+    }
+
+    :where(select:not([multiple]):not([size])) option {
+      border-radius: calc(var(--pf-radius-sm) - var(--pf-space-1));
+      gap: var(--pf-space-2);
+      padding: 0.55rem 0.7rem;
+    }
+
+    :where(select:not([multiple]):not([size])) option:is(:hover, :focus-visible) {
+      background: color-mix(in srgb, var(--pf-color-primary) 12%, transparent);
+    }
+
+    :where(select:not([multiple]):not([size])) option:checked {
+      font-weight: 650;
+    }
+
+    :where(select:not([multiple]):not([size])) option::checkmark {
+      color: var(--pf-color-primary);
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Disclosures: native <details> opens and closes with a height animation.
+   * ------------------------------------------------------------------ */
+
+  @supports selector(::details-content) {
+    :where(details)::details-content {
+      block-size: 0;
+      overflow-y: clip;
+      transition:
+        block-size var(--pf-transition-normal),
+        content-visibility var(--pf-transition-normal) allow-discrete;
+    }
+
+    :where(details[open])::details-content {
+      block-size: auto;
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Dialogs and popovers: entry and exit animation with @starting-style,
+   * light surfaces for [popover], and anchoring to the invoking button.
+   * ------------------------------------------------------------------ */
+
+  :where(dialog, [popover]) {
+    opacity: 0;
+    scale: 0.97;
+    transition:
+      opacity var(--pf-transition-normal),
+      scale var(--pf-transition-normal),
+      overlay var(--pf-transition-normal) allow-discrete,
+      display var(--pf-transition-normal) allow-discrete;
+  }
+
+  :where(dialog[open], [popover]:popover-open) {
+    opacity: 1;
+    scale: 1;
+  }
+
+  @starting-style {
+    :where(dialog[open], [popover]:popover-open) {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+
+  :where(dialog)::backdrop {
+    background: rgb(7 18 19 / 0%);
+    transition:
+      background-color var(--pf-transition-normal),
+      overlay var(--pf-transition-normal) allow-discrete,
+      display var(--pf-transition-normal) allow-discrete;
+  }
+
+  :where(dialog[open])::backdrop {
+    background: rgb(7 18 19 / 62%);
+  }
+
+  @starting-style {
+    :where(dialog[open])::backdrop {
+      background: rgb(7 18 19 / 0%);
+    }
+  }
+
+  :where([popover]) {
+    background: var(--pf-color-surface);
+    border: 1px solid var(--pf-color-border);
+    border-radius: var(--pf-radius-md);
+    box-shadow: var(--pf-shadow-md);
+    color: var(--pf-color-ink);
+    max-inline-size: min(24rem, calc(100vw - 2rem));
+    padding: var(--pf-space-4);
+  }
+
+  :where([popover="hint"]) {
+    font-size: var(--pf-text-sm);
+    padding: var(--pf-space-2) var(--pf-space-3);
+  }
+
+  /*
+   * data-anchor on a popover opened by popovertarget (or commandfor) places
+   * it next to the button that opened it, flipping when space runs out.
+   * Without anchor positioning it stays a centred popover.
+   */
+  @supports (position-area: block-end) {
+    :where([popover][data-anchor]) {
+      inset: auto;
+      margin: var(--pf-space-2) 0;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
+
+    :where([popover][data-anchor="top"]) {
+      position-area: block-start span-inline-end;
+    }
+
+    :where([popover][data-anchor="end"]) {
+      margin: 0 var(--pf-space-2);
+      position-area: inline-end center;
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Carousel: a scroll-snap row everywhere; native scroll buttons and
+   * markers where ::scroll-button and ::scroll-marker exist. No script.
+   * ------------------------------------------------------------------ */
+
+  .carousel {
+    display: grid;
+    gap: var(--pf-space-4);
+    grid-auto-columns: min(85%, var(--pf-carousel-item, 20rem));
+    grid-auto-flow: column;
+    list-style: none;
+    margin: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: var(--pf-space-1) 0 var(--pf-space-3);
+    scroll-padding-inline: var(--pf-space-1);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+  }
+
+  .carousel > * {
+    scroll-snap-align: start;
+  }
+
+  @supports selector(::scroll-marker) {
+    .carousel {
+      anchor-name: --pf-carousel;
+      anchor-scope: --pf-carousel;
+      scroll-marker-group: after;
+      scrollbar-width: none;
+    }
+
+    .carousel::scroll-marker-group {
+      display: flex;
+      gap: var(--pf-space-2);
+      justify-content: center;
+      padding-block: var(--pf-space-2);
+    }
+
+    .carousel > *::scroll-marker {
+      background: var(--pf-color-border);
+      border-radius: var(--pf-radius-pill);
+      block-size: 0.55rem;
+      content: "";
+      inline-size: 0.55rem;
+      transition: inline-size var(--pf-transition-fast), background-color var(--pf-transition-fast);
+    }
+
+    .carousel > *::scroll-marker:target-current {
+      background: var(--pf-color-primary);
+      inline-size: 1.6rem;
+    }
+
+    .carousel::scroll-button(*) {
+      align-items: center;
+      background: var(--pf-color-surface);
+      block-size: 2.5rem;
+      border: 1px solid var(--pf-color-border);
+      border-radius: var(--pf-radius-pill);
+      box-shadow: var(--pf-shadow-sm);
+      color: var(--pf-color-ink);
+      cursor: pointer;
+      display: inline-flex;
+      inline-size: 2.5rem;
+      justify-content: center;
+      position: absolute;
+      position-anchor: --pf-carousel;
+      position-area: center;
+      z-index: 1;
+    }
+
+    .carousel::scroll-button(*):disabled {
+      cursor: default;
+      opacity: 0;
+    }
+
+    .carousel::scroll-button(*):not(:disabled):hover {
+      border-color: var(--pf-color-primary);
+      color: var(--pf-color-primary);
+    }
+
+    .carousel::scroll-button(inline-start) {
+      content: "←" / "Previous";
+      justify-self: start;
+      margin-inline-start: var(--pf-space-2);
+    }
+
+    .carousel::scroll-button(inline-end) {
+      content: "→" / "Next";
+      justify-self: end;
+      margin-inline-end: var(--pf-space-2);
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Gap decorations: data-rules draws lines in the gaps of a .grid or
+   * .cluster, with no borders or pseudo-elements on the children.
+   * ------------------------------------------------------------------ */
+
+  @supports (row-rule: 1px solid) {
+    :where(.grid, .cluster)[data-rules] {
+      column-rule: 1px solid var(--pf-color-border);
+      row-rule: 1px solid var(--pf-color-border);
+    }
+  }
+
+  /* ------------------------------------------------------------------
+   * Scroll reveal: children of [data-reveal] fade up as they scroll into
+   * view, staggered by sibling-index(). Content that is already on screen
+   * or in a browser without scroll timelines is simply visible.
+   * ------------------------------------------------------------------ */
+
+  @keyframes pf-reveal {
+    from {
+      opacity: 0;
+      translate: 0 1.25rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      :where([data-reveal]) > * {
+        animation: pf-reveal linear both;
+        animation-range: entry 0% entry 70%;
+        animation-timeline: view();
+      }
+    }
+
+    @supports (animation-timeline: view()) and (inline-size: calc(sibling-index() * 1px)) {
+      :where([data-reveal]) > * {
+        animation-range-start: entry calc(min(sibling-index() - 1, 6) * 6%);
+      }
+    }
+  }
+}
