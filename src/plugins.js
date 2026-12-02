@@ -1,0 +1,129 @@
+/**
+ * Waitlist plugins: mix and match per site with `plugins` in sites.json. Every
+ * plugin is on unless the site says otherwise:
+ *
+ *   "plugins": ["form", "board"]           only these
+ *   "plugins": { "faq": false }            all but these
+ *
+ * A plugin adds HTML to named slots of the page and may write files:
+ *   head, hero, cards, sections, scripts.
+ */
+import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { esc } from './seo.js';
+
+const require = createRequire(import.meta.url);
+
+export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'resources', 'board', 'share', 'feed'];
+
+/** Resolve a site's `plugins` setting to a Set (default: all of them). */
+export function pluginSet(setting) {
+  if (Array.isArray(setting)) return new Set(setting.filter((p) => PLUGINS.includes(p)));
+  const on = new Set(PLUGINS);
+  if (setting && typeof setting === 'object') for (const [k, v] of Object.entries(setting)) if (v === false) on.delete(k);
+  return on;
+}
+
+const STOP = new Set('a an and are as at be by for from has have in into is it its of on or that the this to was we with you your our not yet will one all any get it\'s now new site'.split(' '));
+
+/** Keywords for a site: its own list, else the name's labels and the tagline's meaningful words. */
+export function keywordsFor(s) {
+  if (s.keywords?.length) return s.keywords.slice(0, 10);
+  const words = [...s.name.split('.'), ...String(s.tagline).toLowerCase().split(/[^a-z0-9+#-]+/)]
+    .map((w) => w.trim()).filter((w) => w.length > 2 && !STOP.has(w));
+  return [...new Set(words)].slice(0, 8);
+}
+
+/**
+ * Resources from our own search (pit.world /api/search), fetched once at build and
+ * cached on disk by query so rebuilds do not search again. Never throws.
+ */
+export async function fetchResources(s, { fetchImpl = globalThis.fetch, cacheDir = null, limit = 8, endpoint = 'https://pit.world/api/search' } = {}) {
+  const q = s.resourcesQuery || keywordsFor(s).slice(0, 4).join(' ');
+  if (!q) return { query: '', results: [] };
+  const key = createHash('sha256').update(q).digest('hex').slice(0, 16);
+  const cacheFile = cacheDir ? join(cacheDir, `${key}.json`) : null;
+  if (cacheFile) {
+    try { return JSON.parse(await readFile(cacheFile, 'utf8')); } catch { /* not cached */ }
+  }
+  let results = [];
+  try {
+    const r = await fetchImpl(`${endpoint}?q=${encodeURIComponent(q)}`, { headers: { accept: 'application/json', 'user-agent': '@profullstack/waitlist (+https://github.com/profullstack/waitlist)' }, signal: AbortSignal.timeout(20000) });
+    const body = r.ok ? await r.json() : {};
+    const seen = new Set();
+    results = [...(body.featured || []), ...(body.results || [])]
+      .filter((x) => x && /^https?:\/\//.test(x.url) && !seen.has(x.url) && seen.add(x.url))
+      .slice(0, limit)
+      .map((x) => ({ url: x.url, title: String(x.title || x.url).slice(0, 140), summary: String(x.description || x.snippet || '').replace(/\s+/g, ' ').trim().slice(0, 300), host: new URL(x.url).hostname.replace(/^www\./, '') }));
+  } catch {
+    results = [];
+  }
+  const out = { query: q, fetchedAt: new Date().toISOString(), results };
+  if (cacheFile && results.length) { await mkdir(cacheDir, { recursive: true }); await writeFile(cacheFile, JSON.stringify(out, null, 2)); }
+  return out;
+}
+
+export function resourcesHtml(s, res) {
+  if (!res?.results?.length) return '';
+  return `<section class="stack" aria-labelledby="resources"><h2 id="resources">Resources</h2>
+    <p class="muted">Useful reading on ${esc(s.title)} while you wait, from <a href="https://pit.world/search?q=${encodeURIComponent(res.query)}">pit.world search</a>.</p>
+    <ul role="list" class="grid" data-columns="2">${res.results.map((r) => `<li class="card stack" data-space="sm"><a href="${esc(r.url)}" rel="noopener"><strong>${esc(r.title)}</strong></a><small class="muted">${esc(r.host)}</small>${r.summary ? `<p>${esc(r.summary)}</p>` : ''}</li>`).join('')}</ul>
+  </section>`;
+}
+
+/** RSS 2.0 + JSON Feed for syndication: the page itself, then its resources. */
+export function feeds(s, res) {
+  const items = [
+    { id: s.url, url: s.url, title: `${s.title}: ${s.tagline}`, summary: s.summary || s.tagline, date: `${s.updated}T00:00:00Z` },
+    ...(res?.results || []).map((r) => ({ id: r.url, url: r.url, title: r.title, summary: r.summary, date: res.fetchedAt })),
+  ];
+  const rss = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${esc(s.title)}</title><link>${esc(s.url)}</link><atom:link href="${esc(s.url)}feed.xml" rel="self" type="application/rss+xml"/><description>${esc(s.tagline)}</description>${items.map((i) => `<item><title>${esc(i.title)}</title><link>${esc(i.url)}</link><guid>${esc(i.id)}</guid><pubDate>${new Date(i.date).toUTCString()}</pubDate><description>${esc(i.summary)}</description></item>`).join('')}</channel></rss>\n`;
+  const json = JSON.stringify({ version: 'https://jsonfeed.org/version/1.1', title: s.title, home_page_url: s.url, feed_url: `${s.url}feed.json`, description: s.tagline, items: items.map((i) => ({ id: i.id, url: i.url, title: i.title, summary: i.summary, date_published: new Date(i.date).toISOString() })) }, null, 2) + '\n';
+  return { rss, json };
+}
+
+/** The plugins that need no build step (form, stats), as page slots. */
+export function baseSlot(s) {
+  const on = s.plugins || pluginSet();
+  const slot = { head: [], hero: [], cards: [], sections: [], scripts: [] };
+  if (on.has('form')) {
+    slot.hero.push(`<waitlist-form dn="${esc(s.dn)}" api="${esc(s.api)}" button="${esc(s.button)}">
+      <form class="stack" method="post" action="${esc(s.api)}/api/waitlist"><label for="wl-email">Email</label>
+      <div class="field-group"><input id="wl-email" name="email" type="email" autocomplete="email" required><button type="submit">${esc(s.button)}</button></div></form>
+    </waitlist-form>`);
+  }
+  if (on.has('stats')) {
+    slot.cards.push(`<section class="card stack" aria-labelledby="count"><h2 id="count">Who's waiting</h2>
+      <waitlist-stats dn="${esc(s.dn)}" api="${esc(s.api)}" days="30"></waitlist-stats></section>`);
+  }
+  return slot;
+}
+
+/** Everything the plugins add to one page: { head, hero, cards, sections, scripts } and files to write. */
+export async function runPlugins(s, out, { fetchImpl, cacheDir } = {}) {
+  const on = s.plugins;
+  const slot = baseSlot(s);
+  let res = null;
+  if (on.has('resources')) {
+    res = await fetchResources(s, { fetchImpl, cacheDir });
+    slot.sections.push(resourcesHtml(s, res));
+    if (res.results.length) await writeFile(join(out, 'resources.json'), JSON.stringify(res, null, 2) + '\n');
+  }
+  if (on.has('board')) {
+    const dir = dirname(require.resolve('@profullstack/comments'));
+    await copyFile(join(dir, 'index.js'), join(out, 'assets', 'comments.js'));
+    await copyFile(join(dir, 'core.js'), join(out, 'assets', 'core.js'));
+    slot.sections.push(`<comments-board dn="${esc(s.dn)}" api="${esc(s.api)}" feed${on.has('share') ? ' share' : ''} title="Discussion"></comments-board>`);
+    slot.scripts.push('<script type="module" src="assets/comments.js"></script>');
+    slot.head.push(`<link rel="alternate" type="application/rss+xml" title="${esc(s.title)} discussion" href="${esc(s.api)}/api/comments/feed?dn=${encodeURIComponent(s.dn)}">`);
+  }
+  if (on.has('feed')) {
+    const f = feeds(s, res);
+    await writeFile(join(out, 'feed.xml'), f.rss);
+    await writeFile(join(out, 'feed.json'), f.json);
+    slot.head.push(`<link rel="alternate" type="application/rss+xml" title="${esc(s.title)}" href="feed.xml">`, `<link rel="alternate" type="application/feed+json" title="${esc(s.title)}" href="feed.json">`);
+  }
+  return { slot, resources: res };
+}
