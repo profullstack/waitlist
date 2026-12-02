@@ -12,6 +12,8 @@
  *          calendar, PairUX call). `"booking": {"handle": "chovy"}` picks the calendar.
  *   promo  "More from the network": sister properties from @profullstack/cross-promo.
  *          `"promoAudience": "developers"` (or a list) picks who the reader is.
+ *   affiliate  referral links, place bumps and a leaderboard (`"affiliate": {...}`, see
+ *          affiliateConfig); door sales credit the referrer when buyaday is on.
  */
 import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -22,7 +24,7 @@ import { fetchSearch, searchCardHtml } from './search.js';
 
 const require = createRequire(import.meta.url);
 
-export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'board', 'share', 'feed', 'buyaday', 'book', 'promo'];
+export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate'];
 
 /** Resolve a site's `plugins` setting to a Set (default: all of them). */
 export function pluginSet(setting) {
@@ -30,6 +32,53 @@ export function pluginSet(setting) {
   const on = new Set(PLUGINS);
   if (setting && typeof setting === 'object') for (const [k, v] of Object.entries(setting)) if (v === false) on.delete(k);
   return on;
+}
+
+/**
+ * The `affiliate` plugin's settings from sites.json:
+ *
+ *   "affiliate": { "enabled": true, "bumpPlaces": 3, "leaderboard": true, "leaderboardLimit": 10 }
+ *
+ * bumpPlaces is how many places one confirmed referral moves someone up (0..50).
+ */
+export function affiliateConfig(raw) {
+  const a = raw && typeof raw === 'object' ? raw : {};
+  const int = (v, d, lo, hi) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.min(Math.max(Math.floor(Number(v)), lo), hi) : d);
+  return {
+    enabled: raw === false ? false : a.enabled !== false,
+    bumpPlaces: int(a.bumpPlaces, 3, 0, 50),
+    leaderboard: a.leaderboard !== false,
+    leaderboardLimit: int(a.leaderboardLimit, 10, 1, 100),
+  };
+}
+
+/**
+ * Copy the @profullstack/marketing-widgets browser files FLAT into assets/ (as
+ * mw-widgets.js + mw-core.js: versionAssets reads assets/ and would EISDIR on a
+ * subfolder, and assets/core.js is already the comments package's). Once per build.
+ */
+async function copyMarketingWidgets(mw, out, slot) {
+  if (slot._mw) return;
+  slot._mw = true;
+  const core = await readFile(mw.assetPath.core, 'utf8');
+  const widgets = (await readFile(mw.assetPath.widgets, 'utf8')).replace(/from '\.\/core\.js'/, "from './mw-core.js'");
+  await writeFile(join(out, 'assets', 'mw-core.js'), core);
+  await writeFile(join(out, 'assets', 'mw-widgets.js'), widgets);
+  slot.scripts.push('<script type="module" src="assets/mw-widgets.js"></script>');
+}
+
+/** The affiliate section: how referrals work, then the top referrers (baked, refreshed live). */
+export async function affiliateHtml(s, { fetchImpl } = {}) {
+  const a = s.affiliate;
+  const mw = await import('@profullstack/marketing-widgets');
+  const how = a.bumpPlaces > 0
+    ? `Everyone who joins gets a personal link. Each friend who joins through yours and confirms their email moves you up ${a.bumpPlaces} ${a.bumpPlaces === 1 ? 'place' : 'places'}.`
+    : 'Everyone who joins gets a personal link. Friends who join through yours and confirm their email put you on the board.';
+  const board = a.leaderboard ? await mw.referralLeaderboardHtml({ dn: s.dn, api: s.api, limit: a.leaderboardLimit, fetchImpl }) : '';
+  return `<section class="stack waitlist-affiliate" aria-labelledby="referrals"><h2 id="referrals">Move up the list</h2>
+    <p>${esc(how)}</p>
+    ${board}
+  </section>`;
 }
 
 const STOP = new Set('a an and are as at be by for from has have in into is it its of on or that the this to was we with you your our not yet will one all any get it\'s now new site'.split(' '));
@@ -102,10 +151,13 @@ export function baseSlot(s) {
   const on = s.plugins || pluginSet();
   const slot = { head: [], hero: [], cards: [], sections: [], scripts: [] };
   if (on.has('form')) {
-    slot.hero.push(`<waitlist-form dn="${esc(s.dn)}" api="${esc(s.api)}" button="${esc(s.button)}">
+    const aff = on.has('affiliate') && s.affiliate;
+    slot.hero.push(`<waitlist-form dn="${esc(s.dn)}" api="${esc(s.api)}" button="${esc(s.button)}"${aff ? ` bump="${aff.bumpPlaces}"` : ''}>
       <form class="stack" method="post" action="${esc(s.api)}/api/waitlist"><label for="wl-email">Email</label>
       <div class="field-group"><input id="wl-email" name="email" type="email" autocomplete="email" required><button type="submit">${esc(s.button)}</button></div></form>
     </waitlist-form>`);
+    // Shown after a signup: place on the list, personal link, copy + share links.
+    if (aff) slot.hero.push(`<pf-referral-share bump="${aff.bumpPlaces}"></pf-referral-share>`);
   }
   if (on.has('stats')) {
     slot.cards.push(`<section class="card stack" aria-labelledby="count"><h2 id="count">Who's waiting</h2>
@@ -145,16 +197,21 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, search
     // @profullstack/marketing-widgets: sell holi.days doors, credited to this site.
     // Offers are baked in (no script needed, crawlers read them); the copied script
     // refreshes them live so taken doors drop off. An empty feed renders nothing.
+    // With affiliate on, a door sold to a referred visitor credits the referrer too
+    // (holi.days ref = <code>.<site>, from ?ref or the wl_ref cookie).
     const mw = await import('@profullstack/marketing-widgets');
-    const html = await mw.buyADayHtml({ ref: s.host, keywords: s.buyadayKeywords || keywordsFor(s), limit: s.buyadayLimit || 3, fetchImpl });
+    const html = await mw.buyADayHtml({ ref: s.host, keywords: s.buyadayKeywords || keywordsFor(s), limit: s.buyadayLimit || 3, fetchImpl, referrerCookie: on.has('affiliate') });
     if (html.includes('pf-mw-offer')) {
-      const core = await readFile(mw.assetPath.core, 'utf8');
-      const widgets = (await readFile(mw.assetPath.widgets, 'utf8')).replace(/from '\.\/core\.js'/, "from './mw-core.js'");
-      await writeFile(join(out, 'assets', 'mw-core.js'), core);
-      await writeFile(join(out, 'assets', 'mw-widgets.js'), widgets);
+      await copyMarketingWidgets(mw, out, slot);
       slot.sections.push(`<section class="stack" aria-label="Buy a day">${html}</section>`);
-      slot.scripts.push('<script type="module" src="assets/mw-widgets.js"></script>');
     }
+  }
+  if (on.has('affiliate')) {
+    // Referral links, place bumps and a leaderboard (@profullstack/marketing-widgets
+    // on moshcoding's /api/waitlist/referrals/*). The share panel sits under the form.
+    const mw = await import('@profullstack/marketing-widgets');
+    await copyMarketingWidgets(mw, out, slot);
+    slot.sections.push(await affiliateHtml(s, { fetchImpl }));
   }
   if (on.has('book')) {
     await copyFile(join(dirname(new URL(import.meta.url).pathname), 'book.js'), join(out, 'assets', 'book.js'));

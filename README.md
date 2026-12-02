@@ -83,10 +83,14 @@ Attributes: `dn` (the list; defaults to the page's host), `api` (default
 Any server with these two routes works (moshcoding.com runs them: double opt-in email,
 a list per domain in the owner's dashboard, `waitlist.signup` domain webhooks):
 
-- `POST /api/waitlist` `{ email, dn, ref? }` -> `{ ok, pending, already }` or `{ error }`
+- `POST /api/waitlist` `{ email, dn, ref?, site?, bump? }` -> `{ ok, pending, already, referral? }` or `{ error }`;
+  `referral` is `{ code, link, position, total, referrals, bump }`
 - `GET /api/waitlist/stats?dn=&days=` -> `{ total, verified, days: [{ day, n }] }` (counts only)
+- `GET /api/waitlist/referrals/leaderboard?dn=&limit=` -> `{ dn, updatedAt, entries: [{ rank, name, handle, referrals }] }`
+  (names are chosen handles or masked emails)
 
-Both send `Access-Control-Allow-Origin: *`.
+All send `Access-Control-Allow-Origin: *`. A launch page is static, so the leaderboard
+endpoint lives on the API host, not on the page's own host.
 
 MIT
 
@@ -116,7 +120,7 @@ The page reports one exposure a day; a signup is the conversion. Both go through
 waitlist API, which holds the CrawlProof token. Stop the experiment with a winner in
 CrawlProof and every page switches to it. Turn it off per site with `"ab": false`.
 
-## Plugins (0.4; buyaday 0.6; book + promo 0.7)
+## Plugins (0.4; buyaday 0.6; book + promo 0.7; affiliate 0.9)
 
 Every page showcases all plugins by default. Pick per site in `sites.json`:
 `"plugins": ["form", "board"]` keeps only those, `"plugins": { "faq": false }` drops some.
@@ -135,6 +139,29 @@ Every page showcases all plugins by default. Pick per site in `sites.json`:
 | `buyaday` | `<pf-buy-a-day>` from [@profullstack/marketing-widgets](https://github.com/profullstack/marketing-widgets): the next free doors on [holi.days](https://holi.days.pit.world/calendars) calendars (ones matching the site's keywords first), baked in and refreshed live, every sale credited to this site with `?ref=<host>`. Nothing shows when the feed is down. `buyadayKeywords` / `buyadayLimit` in `sites.json` override the keywords and count (default 3) |
 | `book` | The Profullstack pitch (four solution lines) and `<book-a-call>`, our booking widget: open times from the OutreachGraph public calendar in the reader's own time zone, booked inline as a PairUX call. A plain link to the booking page without script. `"booking": {"handle": "chovy"}` picks the calendar |
 | `promo` | "More from the network": sister properties from the live `@profullstack/cross-promo` catalog, tagged `utm_medium=waitlist`. `"promoAudience": "developers"` (or a list) overrides the audience picked from the hierarchy |
+| `affiliate` | Referrals (0.9). Every signup gets a personal link `https://<site>/?ref=<code>`, shown right after joining by `<pf-referral-share>` ("You are #X of Y, N people referred.", copy button, plain X/Bluesky/LinkedIn/email links) and in the confirmation email with a signed status page. A visitor who arrives with `?ref=` keeps a 30-day first-party, first-touch cookie `wl_ref`; their signup credits the referrer once they confirm. Each confirmed referral moves the referrer up `bumpPlaces`. A "Move up the list" section bakes `<pf-referral-leaderboard>` (handles or masked emails only). With `buyaday` on, a door sold to a referred visitor credits the referrer too (holi.days `ref=<code>.<site>`). See below |
+
+### Referrals (`affiliate`)
+
+```json
+{ "name": "comp.lang", "affiliate": { "enabled": true, "bumpPlaces": 3, "leaderboard": true, "leaderboardLimit": 10 } }
+```
+
+All keys are optional (shown with their defaults); `"affiliate": { "enabled": false }` or
+`"plugins": { "affiliate": false }` turns it off. The rules live on the API (moshcoding.com):
+no self-referral (same normalized email: case, `+tags`, Gmail dots), one credit per referred
+person per list, only confirmed signups count, at most 3 credited signups per hashed IP per
+list per day (IPs are HMAC'd, never stored). Nothing here pays or promises money.
+
+Snippet for any page on the same API:
+
+```html
+<waitlist-form dn="comp.lang" bump="3"></waitlist-form>
+<pf-referral-share bump="3"></pf-referral-share>
+<pf-referral-leaderboard dn="comp.lang"></pf-referral-leaderboard>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@profullstack/waitlist/src/index.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@profullstack/marketing-widgets/src/widgets.js"></script>
+```
 
 `keywords` (also the `<meta name="keywords">`) default to the name's labels plus the tagline's
 meaningful words; set `keywords` or `resourcesQuery` per site to steer the resources.
