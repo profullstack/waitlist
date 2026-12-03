@@ -46,3 +46,12 @@
 .wl-search .field-group { display: flex; gap: .4rem; }
 .wl-search input[type="search"] { flex: 1; min-width: 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* community: the header bar with the Community link (0.11.0) */
+.waitlist-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .75rem; }
+.waitlist-nav-home { font-weight: 700; text-decoration: none; color: inherit; }
+.waitlist-nav-links { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.waitlist-nav-links a { text-decoration: none; padding: .35rem .8rem; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); color: inherit; font-size: .9rem; }
+.waitlist-nav-links a:hover { border-color: currentColor; }
+.waitlist-nav-links a.waitlist-community { background: var(--pf-color-primary, currentColor); color: var(--pf-color-on-primary, #fff); border-color: transparent; font-weight: 700; }
+.waitlist-nav-links a.waitlist-community:hover { filter: brightness(1.1); }

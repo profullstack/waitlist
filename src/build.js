@@ -4,6 +4,7 @@
  */
 import { mkdir, writeFile, copyFile, readFile, readdir } from 'node:fs/promises';
 import { pluginSet, keywordsFor, runPlugins, baseSlot, affiliateConfig } from './plugins.js';
+import { boardLive, boardUrl, brandJson, navHtml } from './community.js';
 import {
   TABS, SORTS, tabPath, searchPageHtml, searchPageMeta, searchJson, searchLlms, manifestJson,
   openSearchXml, serviceWorker, maskableIconSvg,
@@ -168,6 +169,7 @@ ${slot.head.join('\n')}
 </head>
 <body class="waitlist-page">
 <div data-look-marquee aria-hidden="true"><span>${esc(s.marquee)}</span></div>
+${navHtml(s, { community: s.community ?? null, esc })}
 <main class="container">
   ${main}
   <p class="waitlist-meta">${s.moshpit ? `Also at <a href="${esc(s.nativeUrl)}">${esc(s.nativeUrl.replace(/\/$/, ''))}</a> on the Moshpit. ` : ''}One email when it opens, nothing else. Hosted on <a href="https://c0mpute.com/hosting">c0mpute</a>.</p>
@@ -261,6 +263,11 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   const foot = footers ? await renderFooters(s, { fetchImpl }) : '';
   const { slot, search } = await runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, searchOpts });
   s.searchLive = Boolean(search?.live?.length);
+  // community: the name's own board, linked once it answers over HTTPS; brand.json for its look.
+  if (s.plugins.has('community')) {
+    s.community = (await boardLive(boardUrl(s), { fetchImpl })) ? boardUrl(s) : null;
+    await writeFile(join(out, 'brand.json'), JSON.stringify(await brandJson(s), null, 2) + '\n');
+  }
   // Assets are cached by browsers and gateways (max-age 1 h), so a page must name the
   // exact build of every script and stylesheet it needs, or a new page runs old code.
   const ver = await versionAssets(out);
