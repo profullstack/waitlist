@@ -197,8 +197,8 @@ test('head script picks the same arm as @profullstack/abtest assignArm', async (
   for (const unit of ['abc123def456', 'zzzzzzzzzzzz', 'q1w2e3r4t5y6', 'unit_0000001', 'x9y8z7w6v5u4']) {
     const store = new Map([['wl-unit', unit]]);
     const g = { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
-    const doc = { documentElement: { dataset: {} } };
-    new Function('localStorage', 'crypto', 'document', 'window', body)(g.localStorage, globalThis.crypto, doc, g);
+    const doc = { documentElement: { dataset: {} }, cookie: '' };
+    new Function('localStorage', 'crypto', 'document', 'window', 'location', body)(g.localStorage, globalThis.crypto, doc, g, { hostname: 'alt.atheism.pit.world', protocol: 'https:' });
     assert.equal(g.__wlab.arm, assignArm(DEFAULT_AB.experiment, unit, DEFAULT_AB.arms), unit);
     assert.equal(doc.documentElement.dataset.look, g.__wlab.arm === 'themed' ? 'geocities' : g.__wlab.arm);
   }
@@ -209,8 +209,8 @@ test('a stored winner wins', async () => {
   const body = abHeadScript(DEFAULT_AB, 'terminal').replace(/^<script>/, '').replace(/<\/script>$/, '');
   const store = new Map([['wl-unit', 'abc123def456'], ['wl-winner:waitlist-look-v1', 'clarity']]);
   const g = { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
-  const doc = { documentElement: { dataset: {} } };
-  new Function('localStorage', 'crypto', 'document', 'window', body)(g.localStorage, globalThis.crypto, doc, g);
+  const doc = { documentElement: { dataset: {} }, cookie: '' };
+  new Function('localStorage', 'crypto', 'document', 'window', 'location', body)(g.localStorage, globalThis.crypto, doc, g, { hostname: 'alt.atheism.pit.world', protocol: 'https:' });
   assert.equal(doc.documentElement.dataset.look, 'clarity');
   assert.equal(g.__wlab.winner, true);
 });
@@ -228,4 +228,16 @@ test('new looks: newsgroup hierarchies map to walled gardens', async () => {
   assert.equal(lookFor('news.admin'), 'compuserve');
   assert.equal(lookFor('soc.history'), 'aol');
   assert.equal(lookFor('talk.bizarre'), 'bbs');
+});
+
+test('the A/B unit is shared with bbs. and social. through a cookie on the site host', async () => {
+  const { abHeadScript, DEFAULT_AB } = await import('../src/build.js');
+  const body = abHeadScript(DEFAULT_AB, 'terminal').replace(/^<script>|<\/script>$/g, '');
+  const store = new Map([['wl-unit', 'fromstorage1']]);
+  const g = { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
+  const doc = { documentElement: { dataset: {} }, cookie: 'x=1; wl-unit=fromcookie123' };
+  new Function('localStorage', 'crypto', 'document', 'window', 'location', body)(g.localStorage, globalThis.crypto, doc, g, { hostname: 'comp.os.pit.world', protocol: 'https:' });
+  assert.equal(g.__wlab.unit, 'fromcookie123', 'the cookie (set by the board or the feed) wins');
+  assert.equal(store.get('wl-unit'), 'fromcookie123');
+  assert.match(doc.cookie, /^wl-unit=fromcookie123; Domain=comp\.os\.pit\.world; Path=\/; Max-Age=31536000; SameSite=Lax; Secure$/);
 });
