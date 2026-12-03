@@ -40,7 +40,10 @@ export const DEFAULT_AB = { experiment: 'waitlist-look-v1', arms: ['themed', 'cl
  */
 export function abHeadScript(ab, themed) {
   const cfg = JSON.stringify({ e: ab.experiment, a: ab.arms, t: themed }).replace(/</g, '\\u003c');
-  return `<script>(function(c){try{var L=localStorage,u=L.getItem("wl-unit");if(!u){u=Array.from(crypto.getRandomValues(new Uint8Array(12)),function(b){return(b%36).toString(36)}).join("");L.setItem("wl-unit",u)}
+  // The unit lives in localStorage and in a wl-unit cookie on this host, which bbs.<host> and
+  // social.<host> read too (tsbb 0.18+ board.lookAb): one visitor, one arm, across all three.
+  return `<script>(function(c){try{var L=localStorage,m=document.cookie.match(/(?:^|; )wl-unit=([a-z0-9]{6,32})/),u=(m&&m[1])||L.getItem("wl-unit");if(!u){u=Array.from(crypto.getRandomValues(new Uint8Array(12)),function(b){return(b%36).toString(36)}).join("")}L.setItem("wl-unit",u);
+document.cookie="wl-unit="+u+"; Domain="+location.hostname.replace(/^www\\./,"")+"; Path=/; Max-Age=31536000; SameSite=Lax"+(location.protocol==="https:"?"; Secure":"");
 function h(s){var a=3735928559,b=1103547991;for(var i=0;i<s.length;i++){var k=s.charCodeAt(i);a=Math.imul(a^k,2654435761);b=Math.imul(b^k,1597334677)}a=Math.imul(a^a>>>16,2246822507);a^=Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507);b^=Math.imul(a^a>>>13,3266489909);return 4294967296*(2097151&b)+(a>>>0)}
 var w=L.getItem("wl-winner:"+c.e),arm=w&&c.a.indexOf(w)>=0?w:c.a[Math.floor(h(c.e+"\\0"+u)/Math.pow(2,53)*c.a.length)],d=document.documentElement;
 d.dataset.look=arm==="themed"?c.t:arm;d.dataset.abArm=arm;window.__wlab={experiment:c.e,unit:u,arm:arm,themed:c.t,winner:!!w}}catch(x){}})(${cfg});</script>`;

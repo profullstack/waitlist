@@ -58,6 +58,8 @@ export async function brandJson(s) {
     skin: SKIN[s.look] ?? 'modern',
     icon: `${s.url}assets/icon-192.png`,
     community: boardUrl(s),
+    // The look A/B test the site runs, for the board and social feed to share (same wl-unit cookie).
+    ab: s.ab ? { experiment: s.ab.experiment, arms: s.ab.arms } : null,
   };
 }
 
