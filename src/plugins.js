@@ -13,7 +13,8 @@
  *   promo  "More from the network": sister properties from @profullstack/cross-promo.
  *          `"promoAudience": "developers"` (or a list) picks who the reader is.
  *   affiliate  referral links, place bumps and a leaderboard (`"affiliate": {...}`, see
- *          affiliateConfig); door sales credit the referrer when buyaday is on.
+ *          affiliateConfig); door sales credit the referrer when buyaday is on, and
+ *          the page then states the paid terms (commissionPct / discountPct).
  */
 import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -37,9 +38,17 @@ export function pluginSet(setting) {
 /**
  * The `affiliate` plugin's settings from sites.json:
  *
- *   "affiliate": { "enabled": true, "bumpPlaces": 3, "leaderboard": true, "leaderboardLimit": 10 }
+ *   "affiliate": { "enabled": true, "bumpPlaces": 3, "leaderboard": true, "leaderboardLimit": 10,
+ *                  "commissionPct": 20, "discountPct": 10 }
  *
  * bumpPlaces is how many places one confirmed referral moves someone up (0..50).
+ *
+ * commissionPct / discountPct are the paid referral terms the page states: what
+ * a referrer earns of a calendar door a referred visitor pays for, and what that
+ * visitor gets off (whole numbers, 0..50). They are wording only: holi.days
+ * applies the discount and keeps the ledger from its own REFERRAL_COMMISSION_PCT
+ * and REFERRAL_DISCOUNT_PCT, so keep the two in step. 0 leaves that part out;
+ * both 0 and the site says nothing about money.
  */
 export function affiliateConfig(raw) {
   const a = raw && typeof raw === 'object' ? raw : {};
@@ -49,7 +58,29 @@ export function affiliateConfig(raw) {
     bumpPlaces: int(a.bumpPlaces, 3, 0, 50),
     leaderboard: a.leaderboard !== false,
     leaderboardLimit: int(a.leaderboardLimit, 10, 1, 100),
+    commissionPct: int(a.commissionPct, 20, 0, 50),
+    discountPct: int(a.discountPct, 10, 0, 50),
   };
+}
+
+/**
+ * The paid referral terms a site states, or zeros when it should say nothing
+ * about money: affiliate off, or no `buyaday` (the buy-a-day block is the only
+ * thing a referred visitor can pay for, so without it there is nothing to earn).
+ */
+export function referralTerms(s) {
+  const on = s.plugins || pluginSet();
+  const a = s.affiliate;
+  if (!a || !on.has('affiliate') || !on.has('buyaday')) return { commissionPct: 0, discountPct: 0 };
+  return { commissionPct: a.commissionPct || 0, discountPct: a.discountPct || 0 };
+}
+
+/** The one paragraph about money in "Move up the list" ('' when the site states no terms). */
+export function referralTermsParagraph({ commissionPct, discountPct }) {
+  if (!commissionPct && !discountPct) return '';
+  const what = [commissionPct ? `you earn ${commissionPct}% of what they pay` : '', discountPct ? `they get ${discountPct}% off` : ''].filter(Boolean).join(' and ');
+  const pay = commissionPct ? ' We pay commissions in USDC through CoinPay and email you at the address you joined with when you have earnings.' : '';
+  return `When someone you refer buys a calendar door through your link, ${what}.${pay} Doors booked free with the holi.days badge do not count.`;
 }
 
 /**
@@ -75,8 +106,10 @@ export async function affiliateHtml(s, { fetchImpl } = {}) {
     ? `Everyone who joins gets a personal link. Each friend who joins through yours and confirms their email moves you up ${a.bumpPlaces} ${a.bumpPlaces === 1 ? 'place' : 'places'}.`
     : 'Everyone who joins gets a personal link. Friends who join through yours and confirm their email put you on the board.';
   const board = a.leaderboard ? await mw.referralLeaderboardHtml({ dn: s.dn, api: s.api, limit: a.leaderboardLimit, fetchImpl }) : '';
+  const money = referralTermsParagraph(referralTerms(s));
   return `<section class="stack waitlist-affiliate" aria-labelledby="referrals"><h2 id="referrals">Move up the list</h2>
     <p>${esc(how)}</p>
+    ${money ? `<p class="waitlist-referral-terms">${esc(money)}</p>` : ''}
     ${board}
   </section>`;
 }
@@ -157,7 +190,9 @@ export function baseSlot(s) {
       <div class="field-group"><input id="wl-email" name="email" type="email" autocomplete="email" required><button type="submit">${esc(s.button)}</button></div></form>
     </waitlist-form>`);
     // Shown after a signup: place on the list, personal link, copy + share links.
-    if (aff) slot.hero.push(`<pf-referral-share bump="${aff.bumpPlaces}"></pf-referral-share>`);
+    // commission-pct / discount-pct make it state the paid terms; absent, it says nothing about money.
+    const terms = referralTerms(s);
+    if (aff) slot.hero.push(`<pf-referral-share bump="${aff.bumpPlaces}"${terms.commissionPct ? ` commission-pct="${terms.commissionPct}"` : ''}${terms.discountPct ? ` discount-pct="${terms.discountPct}"` : ''}></pf-referral-share>`);
   }
   if (on.has('stats')) {
     slot.cards.push(`<section class="card stack" aria-labelledby="count"><h2 id="count">Who's waiting</h2>
@@ -200,9 +235,10 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, search
     // Offers are baked in (no script needed, crawlers read them); the copied script
     // refreshes them live so taken doors drop off. An empty feed renders nothing.
     // With affiliate on, a door sold to a referred visitor credits the referrer too
-    // (holi.days ref = <code>.<site>, from ?ref or the wl_ref cookie).
+    // (holi.days ref = <code>.<site>, from ?ref or the wl_ref cookie), and the offer
+    // states the referral discount (needs marketing-widgets 0.3).
     const mw = await import('@profullstack/marketing-widgets');
-    const html = await mw.buyADayHtml({ ref: s.host, keywords: s.buyadayKeywords || keywordsFor(s), limit: s.buyadayLimit || 3, fetchImpl, referrerCookie: on.has('affiliate') });
+    const html = await mw.buyADayHtml({ ref: s.host, keywords: s.buyadayKeywords || keywordsFor(s), limit: s.buyadayLimit || 3, fetchImpl, referrerCookie: on.has('affiliate'), ...referralTerms(s) });
     if (html.includes('pf-mw-offer')) {
       await copyMarketingWidgets(mw, out, slot);
       slot.sections.push(`<section class="stack" aria-label="Buy a day">${html}</section>`);
