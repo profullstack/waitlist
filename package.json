@@ -36,6 +36,7 @@
   "files": [
     "src",
     "bin",
+    "examples",
     "README.md",
     "LICENSE"
   ],

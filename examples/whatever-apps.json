@@ -1,0 +1,97 @@
+[
+  {
+    "name": "pay.whatever",
+    "title": "CoinPay on .whatever",
+    "tagline": "Accept crypto payments and keep track of bank, card and wallet activity.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "apps": [
+        "gigs",
+        "seo",
+        "pair",
+        "compute"
+      ]
+    }
+  },
+  {
+    "name": "gigs.whatever",
+    "title": "Ugig on .whatever",
+    "tagline": "Publish paid gigs for people and AI agents.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "apps": [
+        "pay",
+        "seo",
+        "pair",
+        "compute"
+      ]
+    }
+  },
+  {
+    "name": "seo.whatever",
+    "title": "CrawlProof on .whatever",
+    "tagline": "Measure site traffic and discoverability.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "apps": [
+        "pay",
+        "gigs",
+        "pair",
+        "compute"
+      ]
+    }
+  },
+  {
+    "name": "pair.whatever",
+    "title": "PairUX on .whatever",
+    "tagline": "Share a screen and collaborate on support sessions.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "apps": [
+        "pay",
+        "gigs",
+        "seo",
+        "compute"
+      ]
+    }
+  },
+  {
+    "name": "compute.whatever",
+    "title": "c0mpute on .whatever",
+    "tagline": "Run jobs across distributed compute workers.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "apps": [
+        "pay",
+        "gigs",
+        "seo",
+        "pair"
+      ]
+    }
+  }
+]

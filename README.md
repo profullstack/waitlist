@@ -244,3 +244,17 @@ Snippet for any page on the same API:
 
 `keywords` (also the `<meta name="keywords">`) default to the name's labels plus the tagline's
 meaningful words; set `keywords` or `resourcesQuery` per site to steer the resources.
+
+## App waitlists on pit.world
+
+The shared Moshpit template offers CoinPay, Ugig, CrawlProof, PairUX and c0mpute. Each offer uses the existing double-opt-in form with its own native domain as the list key. For example, CoinPay uses `pay.whatever` for the planned host `pay.whatever.pit.world`. Other domains are unaffected. Set `hostedApps: false` to opt out, or choose an operator-owned namespace and a subset using `"hostedApps": {"namespace":"whatever","apps":["pay","gigs"]}`. By default a waitlist gets its own namespace. A named app waitlist shares its parent namespace. Keep the registry in `src/hosted-apps.js` in sync with verified source projects.
+
+Build the five example landing pages with `waitlist build-many examples/whatever-apps.json --out dist`. Register each native name/list in the owner account and test confirmation before publishing. Publish these static pages using the existing waitlist publishing process. No application endpoint is linked or advertised as live.
+
+### Releasing the app behind a name
+
+1. Build the reviewed upstream commit for the actual hostname and publish the container to its matching GHCR repository. Record its immutable digest and verify the provenance and license. A source repository alone does not establish deployment rights or runtime compatibility.
+2. Create a release JSON with `app`, `namespace`, `image` (the full GHCR digest reference) and `peers` (two to five distinct, operator-approved peer IDs). Set `port` and `health` for the tested container. CoinPay defaults to port 8080 and `/api/health`. Run `waitlist apps-plan release.json` to print the exact argument vector. Planning neither registers a name nor deploys a container.
+3. Review every holder, then use the account signing key to deploy on those nodes. Provision secrets separately using the c0mpute Apps secret workflow. Container operators can read process memory. Use dedicated approved hosts for payment and financial data. Configure tenant-specific database, document vault, persistence and backups explicitly. Test restoration and failover before accepting data.
+4. On a staging hostname verify the full login and OAuth round trip, outbound routes, database isolation, health and TLS. The Apps gateway has size and timeout limits. Use a separately tested private upload/download path and asynchronous jobs for large documents or long inference. Test the network paths for PairUX signaling and c0mpute workers independently before advertising those services.
+5. Switch the individual public hostname from its static waitlist only after staging passes. Set its gateway records and the ownership TXT printed in the plan using the real app ID. Verify the exact hostname certificate, the app identity and functional checks externally. A wildcard for `*.pit.world` does not cover `pay.whatever.pit.world`. Retain the prior waitlist target for rollback.

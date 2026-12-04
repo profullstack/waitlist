@@ -120,6 +120,7 @@ export function normalize(spec) {
     marquee: spec.marquee || `Welcome to ${name}! You are visitor #000${(name.length * 7919) % 9000 + 1000}. Sign the waitlist below!`,
     crawlproof: spec.crawlproof === undefined ? (moshpit ? MOSHPIT_STATS_SITE : null) : spec.crawlproof,
     plugins: pluginSet(spec.plugins),
+    hostedApps: spec.hostedApps,
     affiliate: affiliateConfig(spec.affiliate),
     builds: buildsConfig(spec.builds),
     ab: spec.ab === false ? null : { ...DEFAULT_AB, ...(spec.ab || {}) },
