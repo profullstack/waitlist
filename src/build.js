@@ -4,10 +4,11 @@
  */
 import { mkdir, writeFile, copyFile, readFile, readdir } from 'node:fs/promises';
 import { pluginSet, keywordsFor, runPlugins, baseSlot, affiliateConfig } from './plugins.js';
+import { ADVISOR_PATH, advisorCardHtml, advisorContextJson, advisorCorpus, advisorConfig, advisorDataset, advisorMeta, advisorPageHtml } from './advisor.js';
 import { boardLive, boardUrl, brandJson, navHtml } from './community.js';
 import {
   TABS, SORTS, tabPath, searchPageHtml, searchPageMeta, searchJson, searchLlms, manifestJson,
-  openSearchXml, serviceWorker, maskableIconSvg,
+  openSearchXml, serviceWorker, maskableIconSvg, rebase,
 } from './search.js';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
@@ -133,6 +134,7 @@ export function normalize(spec) {
     audience: spec.audience || '',
     promoAudience: spec.promoAudience || null,
     booking: spec.booking && typeof spec.booking === 'object' ? spec.booking : null,
+    advisor: spec.advisor && typeof spec.advisor === 'object' ? spec.advisor : null,
     indexnowKey: spec.indexnowKey || indexNowKey(name),
     updated: spec.updated || new Date().toISOString().slice(0, 10),
   };
@@ -264,8 +266,15 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
     await writeFile(join(out, 'assets', 'icon-maskable-512.png'), await svgToPng(maskableIconSvg(s), { width: 512 }));
   }
   const foot = footers ? await renderFooters(s, { fetchImpl }) : '';
-  const { slot, search } = await runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, searchOpts });
+  const { slot, search, resources } = await runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, searchOpts });
   s.searchLive = Boolean(search?.live?.length);
+  // advisor: a page that answers from what this build holds. Too little to go on, no page.
+  const corpus = s.plugins.has('advisor') ? advisorCorpus(s, { search, resources }) : [];
+  s.advisorLive = corpus.length >= ADVISOR_MIN_DOCS;
+  if (s.advisorLive) {
+    await copyFile(join(here, 'advisor-client.js'), join(out, 'assets', 'advisor.js'));
+    slot.cards.push(advisorCardHtml(s, corpus));
+  }
   // community: the name's own board, linked once it answers over HTTPS; brand.json for its look.
   if (s.plugins.has('community')) {
     s.community = (await boardLive(boardUrl(s), { fetchImpl })) ? boardUrl(s) : null;
@@ -277,6 +286,7 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   await writeFile(join(out, 'index.html'), withAssetVersion(pageHtml(s, { footers: foot, slot }), ver));
   await writeFile(join(out, '404.html'), withAssetVersion(pageHtml(s, { footers: foot, noindex: true, slot }), ver));
   const pages = s.searchLive ? await writeSearch(s, search, out, { footers: foot, slot, ver, images }) : [];
+  if (s.advisorLive) pages.push(await writeAdvisor(s, corpus, out, { footers: foot, slot, ver }));
   s.extraUrls = pages.map((p) => p.url);
   await writeFile(join(out, 'site.webmanifest'), manifestJson(s, s.searchLive ? search : null));
   await writeFile(join(out, 'opensearch.xml'), openSearchXml(s));
@@ -316,6 +326,29 @@ async function writeSearch(s, search, out, { footers, slot, ver, images }) {
   }
   await writeFile(join(out, 'search.json'), searchJson(s, search));
   return pages;
+}
+
+/** Below this many documents an advisor would only be guessing. */
+export const ADVISOR_MIN_DOCS = 3;
+
+/**
+ * Write the Advisor page and its data: the prompt and documents (context.json,
+ * prompt.txt) and the training set (dataset.jsonl). Returns the sitemap entry.
+ */
+async function writeAdvisor(s, corpus, out, { footers, slot, ver }) {
+  const dir = join(out, ADVISOR_PATH);
+  await mkdir(dir, { recursive: true });
+  // The waitlist form rides along; the home page's cards and sections do not.
+  const pageSlot = { ...slot, cards: [], sections: [], scripts: [...slot.scripts, '<script type="module" src="assets/advisor.js"></script>'] };
+  const { html } = advisorPageHtml(s, corpus, {
+    rebase,
+    chrome: ({ head, body, spec }) => withAssetVersion(shellHtml(spec, { head, main: `${body}\n<section class="card stack" aria-label="Waitlist"><h2>Get ${esc(s.title)} when it opens</h2>${slot.hero.join('\n')}</section>`, footers, slot: pageSlot }), ver),
+  });
+  await writeFile(join(dir, 'index.html'), html);
+  await writeFile(join(dir, 'context.json'), advisorContextJson(s, corpus));
+  await writeFile(join(dir, 'prompt.txt'), advisorConfig(s, corpus).system + '\n');
+  await writeFile(join(dir, 'dataset.jsonl'), advisorDataset(s, corpus));
+  return { url: advisorMeta(s, corpus).url, lastmod: s.updated, changefreq: 'daily' };
 }
 
 /** A short hash of everything in assets/; module imports between assets carry it too. */
