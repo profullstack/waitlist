@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { buildSite, buildMany, readSpecs, normalize } from '../src/build.js';
 import { readFile } from 'node:fs/promises';
-import { deployPlan } from '../src/hosted-apps.js';
+import { deployPlan, fleetPages, verifyFleet } from '../src/hosted-apps.js';
 import { pingIndexNow } from '../src/seo.js';
 
 const HELP = `waitlist: build static waitlist sites (@profullstack/css + @profullstack/charts)
@@ -9,6 +9,8 @@ const HELP = `waitlist: build static waitlist sites (@profullstack/css + @proful
 usage:
   waitlist build --name <name> [--title T] [--tagline T] [--about T] [--point P]... [--out dir]
   waitlist build-many <sites.json> [--out dir]      one folder per site under --out
+  waitlist fleet-pages <namespace> [--out dir]      build waitlists for the whole CoinPay fleet
+  waitlist fleet-check <coinpay logos.ts>           compare the catalog with CoinPay FLEET_SITES
   waitlist apps-plan <release.json>                  print c0mpute argv without deploying
   waitlist indexnow <sites.json>                    ping IndexNow for every site (after publishing)
 
@@ -50,7 +52,12 @@ for (let i = 0; i < argv.length; i++) {
 
 const opts = { footers: flags.footers !== false, images: flags.images !== false, cacheDir: flags.cache || '.waitlist-cache', maxAgeMs: flags['max-age-hours'] ? Number(flags['max-age-hours']) * 3600_000 : undefined, searchOpts: { gapMs: flags['search-gap-ms'] ? Number(flags['search-gap-ms']) : 3100 } };
 const pick = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
-if (cmd === 'apps-plan' && pos[0]) {
+if (cmd === 'fleet-pages' && pos[0]) {
+  const pages = await buildMany(fleetPages(pos[0]), flags.out || './sites', opts);
+  console.log('built ' + pages.length + ' app waitlists');
+} else if (cmd === 'fleet-check' && pos[0]) {
+  console.log(verifyFleet(await readFile(pos[0], 'utf8')) + ' verified CoinPay fleet properties represented');
+} else if (cmd === 'apps-plan' && pos[0]) {
   console.log(JSON.stringify(deployPlan(JSON.parse(await readFile(pos[0], 'utf8'))), null, 2));
 } else if (cmd === 'build') {
   const s = await buildSite(pick({ name: flags.name, title: flags.title, tagline: flags.tagline, about: flags.about, points: flags.point, api: flags.api, host: flags.host, url: flags.url, image: flags.image, description: flags.description, theme: flags.theme, look: flags.look }), flags.out || `./${flags.name}`, opts);

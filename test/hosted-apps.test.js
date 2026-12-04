@@ -20,7 +20,7 @@ test('is scoped to Moshpit domains, with explicit opt outs and registered produc
   assert.throws(() => appHost('pay', 'foo/../../x'));
   assert.throws(() => appHost('__proto__', 'owned'));
 });
-test('five entry pages collect separate signups without linking to unlaunched domains', async () => {
+test('All fleet entry pages collect separate signups without linking to unlaunched domains', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'pit-launch-'));
   try {
     const pages = await readSpecs(new URL('../examples/whatever-apps.json', import.meta.url));
@@ -44,6 +44,7 @@ const spec = {
   peers: ['12D3KooW' + 'a'.repeat(44), '12D3KooW' + 'b'.repeat(44)],
 };
 test('deploy plan pins repo, digest and every replica; never deploys', () => {
+  assert.throws(() => deployPlan({ ...spec, app: 'ads' }), /source/);
   const p = deployPlan(spec);
   assert.equal(p.host, 'pay.whatever.pit.world');
   assert.equal(p.state, 'planned');
@@ -60,4 +61,21 @@ test('deploy plan pins repo, digest and every replica; never deploys', () => {
     { health: '//evil.com' },
   ])
     assert.throws(() => deployPlan({ ...spec, ...patch }));
+});
+
+test('the example includes every registry entry and adding or removing verified sites fails the drift check', async () => {
+  const { verifyFleet, fleetPages } = await import('../src/hosted-apps.js');
+  const rows = Object.values(catalog).filter((row) => row.role === 'verified-fleet');
+  assert.equal(rows.length, 30);
+  assert.equal(Object.keys(catalog).length, 32);
+  const body =
+    'export const FLEET_SITES: LogoItem[] = [\n' +
+    rows.map((r) => "site('name', '" + r.host + "', null),").join('\n') +
+    '\n];';
+  assert.equal(verifyFleet(body), 30);
+  assert.throws(() => verifyFleet(body.replace(rows[0].host, 'unlisted.test')));
+  assert.deepEqual(
+    await readSpecs(new URL('../examples/whatever-apps.json', import.meta.url)),
+    fleetPages('whatever'),
+  );
 });

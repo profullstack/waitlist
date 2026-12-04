@@ -1,33 +1,32 @@
 import { createHash } from 'node:crypto';
 import { esc } from './seo.js';
 
-export const catalog = Object.freeze({
-  pay: {
-    title: 'CoinPay',
-    repository: 'coinpayportal',
-    pitch: 'Accept crypto payments and keep track of bank, card and wallet activity.',
-  },
-  gigs: {
-    title: 'Ugig',
-    repository: 'ugig.net',
-    pitch: 'Publish paid gigs for people and AI agents.',
-  },
-  seo: {
-    title: 'CrawlProof',
-    repository: 'crawlproof.com',
-    pitch: 'Measure site traffic and discoverability.',
-  },
-  pair: {
-    title: 'PairUX',
-    repository: 'pairux.com',
-    pitch: 'Share a screen and collaborate on support sessions.',
-  },
-  compute: {
-    title: 'c0mpute',
-    repository: 'c0mpute',
-    pitch: 'Run jobs across distributed compute workers.',
-  },
-});
+import { readFileSync } from 'node:fs';
+const snapshot = JSON.parse(readFileSync(new URL('./hosted-fleet.json', import.meta.url), 'utf8'));
+export const catalog = Object.freeze(
+  Object.fromEntries(snapshot.entries.map((row) => [row.app, Object.freeze(row)])),
+);
+export function verifyFleet(source) {
+  const body = source.split('export const FLEET_SITES:')[1] || '';
+  const expected = [...body.matchAll(/site\(\s*'[^']+'\s*,\s*'([^']+)'/g)].map((m) => m[1]).sort();
+  const actual = snapshot.entries
+    .filter((r) => r.role === 'verified-fleet')
+    .map((r) => r.host)
+    .sort();
+  if (!expected.length || JSON.stringify(expected) !== JSON.stringify(actual))
+    throw Error('Verified fleet changed. Reconcile the catalog against FLEET_SITES.');
+  return actual.length;
+}
+export function fleetPages(namespace) {
+  return Object.entries(catalog).map(([app, p]) => ({
+    name: appHost(app, namespace).dn,
+    title: p.title + ' on .' + nativeName(namespace),
+    tagline: p.pitch,
+    about: 'Join the early-access list for a c0mpute-hosted edition.',
+    plugins: ['form', 'hosted-apps'],
+    hostedApps: { namespace: nativeName(namespace), excludeSelf: true },
+  }));
+}
 const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 function nativeName(v) {
   if (typeof v !== 'string') throw Error('Expected a Moshpit namespace');
@@ -52,7 +51,9 @@ export function offersFor(s) {
     spec.namespace ?? (rest.length && Object.hasOwn(catalog, first) ? rest.join('.') : name);
   const keys = spec.apps ?? Object.keys(catalog);
   if (!Array.isArray(keys)) throw Error('hostedApps.apps must be a list of catalog keys');
-  return [...new Set(keys)].map((app) => ({ app, ...appHost(app, ns), ...catalog[app] }));
+  return [...new Set(keys)]
+    .map((app) => ({ app, ...catalog[app], ...appHost(app, ns), primary: catalog[app].host }))
+    .filter((o) => !spec.excludeSelf || o.dn !== name);
 }
 export function offersHtml(s) {
   const offers = offersFor(s);
@@ -64,7 +65,7 @@ export function offersHtml(s) {
       (
         o,
       ) => `<details class="card"><summary><strong>${esc(o.title)}</strong> · ${esc(o.host)}</summary>
-  <p>${esc(o.pitch)}</p><p>Planned service · <a href="https://github.com/profullstack/${esc(o.repository)}">Source repository</a></p>
+  <p>${esc(o.pitch)}</p><p>Planned service · <a href="https://${esc(o.primary)}">Current property</a>${o.repository ? ' · <a href="https://github.com/profullstack/' + esc(o.repository) + '">Source repository</a>' : ' · Deployment source pending verification'}</p>
   <waitlist-form dn="${esc(o.dn)}" api="${esc(s.api)}" label="Email for ${esc(o.title)} early access" button="Join the ${esc(o.title)} list"></waitlist-form></details>`,
     )
     .join('')}</section>`;
@@ -73,6 +74,7 @@ export function offersHtml(s) {
 export function deployPlan({ app, namespace, image, peers, port, health }) {
   const { host } = appHost(app, namespace);
   const repo = catalog[app].repository;
+  if (!repo) throw Error('The deployment source for this property has not been verified');
   const prefix = 'ghcr.io/profullstack/' + repo + '@sha256:';
   if (
     typeof image !== 'string' ||
