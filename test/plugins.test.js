@@ -101,7 +101,7 @@ test('asset URLs carry a content version, including module imports between asset
   await buildSite({ name: 'alt.atheism', tagline: 'Atheism talk.' }, dir, { footers: false, images: false, fetchImpl: okFetch() });
   const html = await readFile(join(dir, 'index.html'), 'utf8');
   const v = html.match(/assets\/comments\.js\?v=([0-9a-f]{10})/)[1];
-  assert.match(html, new RegExp(`assets/profullstack\\.css\\?v=${v}`));
+  assert.match(html, new RegExp(`assets/site\\.css\\?v=${v}`));
   assert.doesNotMatch(html, /(href|src)="assets\/[^"?]+"/);
   const js = await readFile(join(dir, 'assets', 'comments.js'), 'utf8');
   assert.ok(js.includes(`./core.js?v=${v}`));
