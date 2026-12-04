@@ -10,6 +10,15 @@
 .waitlist-points li { margin-block: 0.35rem; }
 .waitlist-stats [data-empty] { color: var(--pf-color-muted, inherit); margin: 0; }
 .waitlist-meta { font-size: 0.9rem; color: var(--pf-color-muted, inherit); }
+/* The footer band: the site's links and small print, then the network footers, on the
+   look's surface so they read on any page background. Everything inside inherits its ink. */
+.waitlist-footers { margin-block-start: 3rem; padding-block: 1.75rem 2rem; background: var(--pf-color-surface, Canvas); color: var(--pf-color-ink, CanvasText); border-block-start: 2px solid var(--pf-color-border, currentColor); text-align: center; }
+.waitlist-foot { display: grid; gap: 0.4rem; justify-items: center; margin-block-end: 1.5rem; }
+.waitlist-foot p { margin: 0; max-width: 46rem; }
+.waitlist-foot-links { font-family: var(--pf-font-mono, ui-monospace, monospace); font-size: 0.85rem; letter-spacing: 0.04em; }
+.waitlist-footers .waitlist-meta { color: color-mix(in srgb, currentColor 78%, transparent); }
+.waitlist-footers .pfs-footer { border-block-start-color: color-mix(in srgb, currentColor 22%, transparent); padding-block-start: 1.25rem; }
+.waitlist-footers a { text-underline-offset: 0.18em; }
 .waitlist-answer { max-width: 40rem; margin: 0; }
 .waitlist-faq { margin-block: 1.5rem; }
 .waitlist-faq details { border-block-start: 1px solid var(--pf-color-border, currentColor); padding-block: 0.6rem; }
