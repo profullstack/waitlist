@@ -120,7 +120,7 @@ The page reports one exposure a day; a signup is the conversion. Both go through
 waitlist API, which holds the CrawlProof token. Stop the experiment with a winner in
 CrawlProof and every page switches to it. Turn it off per site with `"ab": false`.
 
-## Plugins (0.4; buyaday 0.6; book + promo 0.7; affiliate 0.9; paid referral terms 0.13; advisor 0.14; builder 0.15; builds 0.17)
+## Plugins (0.4; buyaday 0.6; book + promo 0.7; affiliate 0.9; paid referral terms 0.13; advisor 0.14; builder 0.15; builds 0.17; news 0.18)
 
 Every page showcases all plugins by default. Pick per site in `sites.json`:
 `"plugins": ["form", "board"]` keeps only those, `"plugins": { "faq": false }` drops some.
@@ -133,6 +133,7 @@ Every page showcases all plugins by default. Pick per site in `sites.json`:
 | `faq` | visible questions and answers (the FAQPage JSON-LD stays) |
 | `search` | every pit.world search tab (All, News, Videos, Live, Images, Music, Podcasts, Blogs, Social, Books, Scholar, Shopping, Places, MCPs) rendered at build time as static pages in the site's look: `/search/`, `/search/<tab>/`, plus `recent/` and `trending/` sorts. Each page has its own title, description, canonical, og.png, JSON-LD (CollectionPage + ItemList + BreadcrumbList) and is listed in `sitemap.xml`, `llms.txt` and `search.json`. Empty tabs get no page. Query: `searchQuery` per site, else three strong keywords |
 | `resources` | useful reading from our own search: `pit.world/api/search?q=<keywords>` at build time, cached in `--cache` (default `.waitlist-cache`), shown with summaries, saved as `resources.json` |
+| `news` | a niche news desk built from keyless NicheDB news search and RSSAmp topic feeds. Each build writes a cited article under `/news/<slug>/`, a desk index, RSS and JSON Feeds, a source ticker, related stories, tags, a separate double-opt-in newsletter list, article comments and pit.world vote/share controls. Articles stay in the local build cache for 14 days. NicheDB/RSSAmp inputs cache for 20 hours; model output is reused for 24 hours by default. |
 | `board` | WWWThreads-style posts and replies, plus a compact thread on every resource and FAQ answer ([@profullstack/comments](https://www.npmjs.com/package/@profullstack/comments)); reading is open, posting needs **Sign in with CoinPay**; RSS of the posts |
 | `share` | a Share button on the board, also behind CoinPay sign-in |
 | `feed` | `feed.xml` (RSS) and `feed.json` (JSON Feed) of the page and its resources, for syndication |
@@ -142,9 +143,38 @@ Every page showcases all plugins by default. Pick per site in `sites.json`:
 | `community` | A header bar with Search and a branded **Community** button to the name's own tsbb board (`https://bbs.<name>.pit.world`, sign in with pit.world / CoinPay OAuth 2.1, or `tsbb login <board> --with coinpay`). Linked only once the board answers over HTTPS, so new names gain it as their certificate lands. Writes `brand.json` (look, colours, light/dark, closest tsbb skin) that pit.world's board seed uses to match the site |
 | `advisor` | An **Advisor** page (`advisor/`) that answers questions about the site's own topic from what the build holds: the pitch, the FAQ, the resources and the text search results. The visitor signs in with their own c0mpute account (OAuth 2.1 + PKCE, scope `inference`, through CoinPay or a passkey) and the page calls c0mpute's chat API with that key, billed to them: no server and no key on the site. Also writes `advisor/dataset.jsonl` (the same notes as a `c0mpute train lora` dataset), `context.json` and `prompt.txt`, and prints the CLI commands to ask or train from a terminal. Skipped when the build holds fewer than 3 documents. Settings: `advisor: { clientId, model }` (the page registers its own OAuth client on first sign-in when no `clientId` is given). Asking from the browser needs c0mpute to allow cross-origin calls to `/v1/chat/completions` (profullstack/c0mpute#718) |
 | `builder` | A **Build** page (`builder/`) so the people waiting can help build the app: start or clone its repo on c0mpute git (public repos are kept by the network and free to clone), open the site's schema in dbml.db (a static `builder/schema.dbml`, from `builder.dbml` in sites.json or a starter, linked with the editor's own `?code=` share format, so there is no database service to run) and create a live Postgres with `c0mpute db create`, prototype features with feature.agent (linked with `?ref=<host>`), and take ideas to the name's board. Plain HTML, no script, no server. Settings: `builder: { repo: "c0mpute://<owner key>/<repo>", dbml: "Table ... { }", schema: "https://..." }` (`schema` overrides the dbml.db link); without `repo` the page shows how to start one |
-| (search, resources) | Every search item and resource carries pit.world's result tools from `https://pit.world/widgets.js`: vote, Summarize, Listen and Share. They work without an account; on a pit.world host, "Sign in with CoinPay" (OAuth 2.1 + PKCE through pit.world) raises the limits. From a terminal the same account is `pit login` |
+| (search, resources, news) | Every search item, resource and generated article carries pit.world's result tools from `https://pit.world/widgets.js`: vote, Summarize, Listen and Share. They work without an account; on a pit.world host, "Sign in with CoinPay" (OAuth 2.1 + PKCE through pit.world) raises the limits. From a terminal the same account is `pit login` |
 | `affiliate` | Referrals (0.9). Every signup gets a personal link `https://<site>/?ref=<code>`, shown right after joining by `<pf-referral-share>` ("You are #X of Y, N people referred.", copy button, plain X/Bluesky/LinkedIn/email links) and in the confirmation email with a signed status page. A visitor who arrives with `?ref=` keeps a 30-day first-party, first-touch cookie `wl_ref`; their signup credits the referrer once they confirm. Each confirmed referral moves the referrer up `bumpPlaces`. A "Move up the list" section bakes `<pf-referral-leaderboard>` (handles or masked emails only). With `buyaday` on, a door sold to a referred visitor credits the referrer too (holi.days `ref=<code>.<site>`), and since 0.13 the page states the paid terms: the referrer earns `commissionPct` of what that visitor pays and the visitor gets `discountPct` off. See below |
 | `builds` | Community builds (0.17). A "Build this site" section: one paragraph saying the community is building this name, the current builds baked into the page as `<pf-builds>` (title, author, summary, votes, a Preview link that opens the contributor's own c0mpute site in a new tab, Vote and Report), and the commands a contributor runs. Confirmed waitlist members vote; the owner approves builds and picks the winner. Nothing a contributor publishes is copied into or framed on the page. See below |
+
+### Niche news (`news`, 0.18)
+
+The plugin is on by default. It uses a site's `searchQuery` as its topic, or the first few
+site keywords. Set `newsTopic` or `news.topic` when the site's newsroom needs a more specific
+beat:
+
+```json
+{ "name": "comp.lang", "searchQuery": "programming languages", "newsTopic": "programming language releases" }
+```
+
+Each rebuild reads the public NicheDB news search and the matching RSSAmp topic feed. The
+story generator uses `@profullstack/ai-providers` (c0mpute first, OpenAI/Anthropic fallback)
+with a short c0mpute timeout. Set `C0MPUTE_API_KEY` and at least one working paid fallback
+key in the build environment. It asks for an original briefing based on the source snippets,
+requires source ids on each section, and links every citation to its original publisher. If
+all providers fail, the desk keeps a short source-only briefing instead of inventing details.
+The source list, current article and 14-day history are cached in `--cache`; the default topic
+query cache lasts 20 hours, and generated copy is reused for 24 hours. `news.articleMaxAgeHours`
+can extend or shorten that reuse window (1 to 168 hours). Generation is sequential with a
+1.5-second gap between uncached sites.
+
+The article page includes the latest source ticker, tags, related reports, source notes, the
+house comments board, pit.world vote/share actions and a separate `<waitlist-form>` list at
+`<site dn>.news` for newsletter signups. Confirmation and list storage use the existing
+moshcoding waitlist API. Newsletter delivery is handled by the existing mailing process.
+The "Most read" panel is built from real CrawlProof page counts when `CRAWLPROOF_TOKEN` is
+available to the build; until a story has reads, the page explains that counts will appear.
+No ad unit is added to the home page, news pages or footers.
 
 ### Community builds (`builds`, 0.17)
 

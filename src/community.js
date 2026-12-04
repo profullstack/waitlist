@@ -76,12 +76,14 @@ export async function boardLive(url, { fetchImpl = globalThis.fetch, timeoutMs =
 
 /** The header bar: the site's name, its search, and the Community link when the board is live. */
 export function navHtml(s, { community = null, esc }) {
+  const prefix = s.pagePrefix || '';
   const links = [
-    s.searchLive ? `<a href="search/">Search</a>` : '',
-    s.advisorLive ? `<a href="advisor/">Advisor</a>` : '',
-    s.builderLive ? `<a href="builder/">Build</a>` : '',
+    s.newsLive ? `<a href="${esc(`${prefix}news/`)}">News</a>` : '',
+    s.searchLive ? `<a href="${esc(`${prefix}search/`)}">Search</a>` : '',
+    s.advisorLive ? `<a href="${esc(`${prefix}advisor/`)}">Advisor</a>` : '',
+    s.builderLive ? `<a href="${esc(`${prefix}builder/`)}">Build</a>` : '',
     community ? `<a class="waitlist-community" href="${esc(community)}" rel="noopener">Community</a>` : '',
   ].filter(Boolean);
   if (!links.length) return '';
-  return `<nav class="waitlist-nav container" aria-label="${esc(s.title)}"><a class="waitlist-nav-home" href="./">${esc(s.title)}</a><span class="waitlist-nav-links">${links.join('')}</span></nav>`;
+  return `<nav class="waitlist-nav container" aria-label="${esc(s.title)}"><a class="waitlist-nav-home" href="${esc(prefix || './')}">${esc(s.title)}</a><span class="waitlist-nav-links">${links.join('')}</span></nav>`;
 }

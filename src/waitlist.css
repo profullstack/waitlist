@@ -78,3 +78,23 @@ site-advisor { display: block; }
 .advisor-examples { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .advisor-example { font-size: 0.85em; }
 .advisor-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* news plugin: a source ticker, readable article pages and a quiet subscription form */
+.wl-news-card, .wl-newsletter { margin-block: 2rem; }
+.wl-news-card h2, .wl-news-feature h2 { margin-block: 0; }
+.wl-news-tags { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: .25rem 0; }
+.wl-news-ticker { border-block: 1px solid var(--pf-color-border, currentColor); padding-block: .8rem; margin-block: 1.5rem; }
+.wl-news-ticker ol { list-style: none; padding: 0; margin: 0; display: grid; gap: .55rem; }
+.wl-news-ticker li { display: grid; grid-template-columns: minmax(8rem, auto) minmax(0, 1fr) auto; align-items: baseline; gap: .6rem; }
+.wl-news-ticker time, .wl-news-ticker small, .wl-news-related small, .wl-news-sources small { color: var(--pf-color-muted, inherit); font-size: .85em; }
+.wl-news-article { max-width: 46rem; margin-inline: auto; }
+.wl-news-article section + section { margin-block-start: 1.5rem; }
+.wl-news-citation { font-family: var(--pf-font-mono, ui-monospace, monospace); font-size: .82em; margin-inline-start: .15em; }
+.wl-news-related, .wl-news-sources ol { display: grid; gap: .7rem; }
+.wl-news-related li, .wl-news-sources li { padding-inline-start: .25rem; }
+.wl-news-related small, .wl-news-sources small { display: block; }
+.wl-newsletter { max-width: 44rem; }
+.wl-newsletter p { max-width: 38rem; }
+@media (max-width: 42rem) {
+  .wl-news-ticker li { grid-template-columns: 1fr; gap: .1rem; }
+}

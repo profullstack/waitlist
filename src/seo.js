@@ -117,7 +117,7 @@ export function headTags(s, { noindex = false } = {}) {
     `<meta name="mobile-web-app-capable" content="yes">`,
     `<meta name="apple-mobile-web-app-capable" content="yes">`,
     `<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">`,
-    `<meta property="og:type" content="website">`,
+    `<meta property="og:type" content="${esc(s.ogType || 'website')}">`,
     `<meta property="og:site_name" content="${esc(s.siteName)}">`,
     `<meta property="og:locale" content="${esc(s.locale)}">`,
     `<meta property="og:title" content="${esc(s.seoTitle)}">`,

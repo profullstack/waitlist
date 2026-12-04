@@ -13,6 +13,9 @@ import {
 } from './search.js';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
+import {
+  newsArticleBody, newsCollectionStructuredData, newsIndexBody, newsStructuredData,
+} from './news.js';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -153,6 +156,12 @@ export function normalize(spec) {
   if (!s.keywords.length) s.keywords = keywordsFor(s);
   s.resourcesQuery = spec.resourcesQuery || '';
   s.searchQuery = spec.searchQuery || '';
+  const newsSpec = spec.news && typeof spec.news === 'object' ? spec.news : {};
+  s.newsConfig = {
+    topic: String(newsSpec.topic || spec.newsTopic || s.searchQuery || s.keywords.slice(0, 4).join(' ')).trim().slice(0, 100),
+    rssampTopic: String(newsSpec.rssampTopic || '').trim().slice(0, 31),
+    articleMaxAgeHours: Math.max(1, Math.min(168, Number(newsSpec.articleMaxAgeHours) || 24)),
+  };
   s.pwa = spec.pwa !== false;
   s.faq = Array.isArray(spec.faq) && spec.faq.length ? spec.faq.map((f) => ({ q: f.q ?? f.question, a: f.a ?? f.answer })) : d.faq;
   return s;
@@ -171,12 +180,14 @@ export function normalize(spec) {
  * sentence into a link to the page you are on; the script hides it then.
  */
 export function footZoneHtml(s, footers = '') {
+  const prefix = s.pagePrefix || '';
   const links = [
-    `<a href="./">${esc(s.title)}</a>`,
-    s.searchLive ? '<a href="search/">Search</a>' : '',
-    s.advisorLive ? '<a href="advisor/">Advisor</a>' : '',
-    s.builderLive ? '<a href="builder/">Build</a>' : '',
-    '<a href="llms.txt">llms.txt</a>',
+    `<a href="${esc(prefix || './')}">${esc(s.title)}</a>`,
+    s.newsLive ? `<a href="${esc(`${prefix}news/`)}">News</a>` : '',
+    s.searchLive ? `<a href="${esc(`${prefix}search/`)}">Search</a>` : '',
+    s.advisorLive ? `<a href="${esc(`${prefix}advisor/`)}">Advisor</a>` : '',
+    s.builderLive ? `<a href="${esc(`${prefix}builder/`)}">Build</a>` : '',
+    `<a href="${esc(`${prefix}llms.txt`)}">llms.txt</a>`,
     s.moshpit ? '<a href="https://pit.world/directory">pit.world directory</a>' : '',
   ].filter(Boolean);
   const native = s.moshpit && s.nativeUrl !== s.url
@@ -302,7 +313,7 @@ export async function renderFooters(s, { fetchImpl = globalThis.fetch } = {}) {
  * Write the site for one spec into `out`. Returns the normalized spec.
  * `images: false` skips the PNG renders (og.png, icons), e.g. where @resvg/resvg-js cannot load.
  */
-export async function buildSite(spec, out, { footers = true, images = true, fetchImpl, cacheDir = null, maxAgeMs, searchOpts = {} } = {}) {
+export async function buildSite(spec, out, { footers = true, images = true, fetchImpl, cacheDir = null, maxAgeMs, searchOpts = {}, newsOpts = {} } = {}) {
   const s = normalize(spec);
   await mkdir(join(out, 'assets'), { recursive: true });
   await mkdir(join(out, '.well-known'), { recursive: true });
@@ -326,8 +337,9 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
     await writeFile(join(out, 'assets', 'icon-maskable-512.png'), await svgToPng(maskableIconSvg(s), { width: 512 }));
   }
   const foot = footers ? await renderFooters(s, { fetchImpl }) : '';
-  const { slot, search, resources } = await runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, searchOpts });
+  const { slot, search, resources, news } = await runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, searchOpts, newsOpts });
   s.searchLive = Boolean(search?.live?.length);
+  s.newsLive = Boolean(news?.article);
   // advisor: a page that answers from what this build holds. Too little to go on, no page.
   const corpus = s.plugins.has('advisor') ? advisorCorpus(s, { search, resources }) : [];
   s.advisorLive = corpus.length >= ADVISOR_MIN_DOCS;
@@ -348,6 +360,7 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   await writeFile(join(out, 'index.html'), withAssetVersion(pageHtml(s, { footers: foot, slot }), ver));
   await writeFile(join(out, '404.html'), withAssetVersion(pageHtml(s, { footers: foot, noindex: true, slot }), ver));
   const pages = s.searchLive ? await writeSearch(s, search, out, { footers: foot, slot, ver, images }) : [];
+  if (s.newsLive) pages.push(...await writeNews(s, news, out, { footers: foot, ver }));
   if (s.advisorLive) pages.push(await writeAdvisor(s, corpus, out, { footers: foot, slot, ver }));
   if (s.builderLive) pages.push(await writeBuilder(s, out, { footers: foot, slot, ver }));
   s.extraUrls = pages.map((p) => p.url);
@@ -356,7 +369,8 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   if (s.pwa) await writeFile(join(out, 'sw.js'), serviceWorker(ver));
   await writeFile(join(out, 'robots.txt'), robotsTxt(s));
   await writeFile(join(out, 'sitemap.xml'), sitemapXml(s, pages));
-  await writeFile(join(out, 'llms.txt'), llmsTxt(s, { extra: s.searchLive ? searchLlms(s, search) : '' }));
+  const newsLlms = s.newsLive ? `\n\n## News\n\n${news.articles.map((article) => `- [${article.title}](${article.url}): ${article.dek}`).join('\n')}` : '';
+  await writeFile(join(out, 'llms.txt'), llmsTxt(s, { extra: `${s.searchLive ? searchLlms(s, search) : ''}${newsLlms}` }));
   await writeFile(join(out, `${s.indexnowKey}.txt`), `${s.indexnowKey}\n`);
   await writeFile(join(out, '.well-known', 'openwebring.json'), JSON.stringify({ name: s.title, url: s.url, ring: 'profullstack', description: s.tagline }, null, 2) + '\n');
   return s;
@@ -429,6 +443,88 @@ async function writeAdvisor(s, corpus, out, { footers, slot, ver }) {
   await writeFile(join(dir, 'prompt.txt'), advisorConfig(s, corpus).system + '\n');
   await writeFile(join(dir, 'dataset.jsonl'), advisorDataset(s, corpus));
   return { url: advisorMeta(s, corpus).url, lastmod: s.updated, changefreq: 'daily' };
+}
+
+/** Write the niche news index and its source-cited article pages. */
+async function writeNews(s, news, out, { footers, ver }) {
+  if (!news?.article) return [];
+  const root = join(out, 'news');
+  await mkdir(root, { recursive: true });
+  const pageSlot = {
+    head: [
+      `<link rel="alternate" type="application/feed+json" title="${esc(s.title)} news" href="${esc(`${s.url}news/feed.json`)}">`,
+      `<link rel="alternate" type="application/rss+xml" title="${esc(s.title)} news" href="${esc(`${s.url}news/feed.xml`)}">`,
+      `<link rel="alternate" type="application/rss+xml" title="${esc(s.title)} comments" href="${esc(`${s.api}/api/comments/feed?dn=${encodeURIComponent(s.dn)}`)}">`,
+    ],
+    hero: [], cards: [], sections: [],
+    scripts: [
+      '<script type="module" src="assets/comments.js"></script>',
+      '<script type="module" src="https://pit.world/widgets.js"></script>',
+    ],
+  };
+  const pages = [];
+  const indexUrl = `${s.url}news/`;
+  const indexSpec = {
+    ...s,
+    url: indexUrl,
+    siteUrl: s.url,
+    pagePrefix: '../',
+    seoTitle: `${s.title} news: ${news.topic}`,
+    description: `Source-linked news and niche reporting about ${news.topic} from ${s.title}.`,
+    image: s.image,
+  };
+  const indexHead = `${headTags(indexSpec)}\n${newsCollectionStructuredData(s, news)}`;
+  const indexHtml = rebase(withAssetVersion(shellHtml(indexSpec, {
+    head: indexHead,
+    main: newsIndexBody(s, news),
+    footers,
+    slot: pageSlot,
+  }), ver), '../');
+  await writeFile(join(root, 'index.html'), indexHtml);
+  pages.push({ url: indexUrl, lastmod: news.fetchedAt?.slice(0, 10) || s.updated, changefreq: 'daily' });
+
+  for (const article of news.articles) {
+    const dir = join(root, article.slug);
+    await mkdir(dir, { recursive: true });
+    const spec = {
+      ...s,
+      url: article.url,
+      siteUrl: s.url,
+      pagePrefix: '../../',
+      seoTitle: `${article.title} | ${s.title}`,
+      description: article.dek,
+      summary: article.summary || article.dek,
+      image: s.image,
+      imageAlt: `${article.title} news article`,
+      ogType: 'article',
+    };
+    const head = `${headTags(spec)}\n${newsStructuredData(s, article)}\n<meta property="article:published_time" content="${esc(article.createdAt)}">`;
+    const html = rebase(withAssetVersion(shellHtml(spec, {
+      head,
+      main: newsArticleBody(s, news, article),
+      footers,
+      slot: pageSlot,
+    }), ver), '../../');
+    await writeFile(join(dir, 'index.html'), html);
+    pages.push({ url: article.url, lastmod: article.createdAt?.slice(0, 10) || s.updated, changefreq: 'daily' });
+  }
+
+  const feedItems = news.articles.map((article) => ({
+    id: article.url, url: article.url, title: article.title, summary: article.dek, date_published: article.createdAt,
+  }));
+  const jsonFeed = {
+    version: 'https://jsonfeed.org/version/1.1',
+    title: `${s.title} news`,
+    home_page_url: indexUrl,
+    feed_url: `${indexUrl}feed.json`,
+    description: `Source-linked articles about ${news.topic}.`,
+    items: feedItems,
+  };
+  const rssItems = feedItems.map((item) => `<item><title>${esc(item.title)}</title><link>${esc(item.url)}</link><guid>${esc(item.id)}</guid><pubDate>${new Date(item.date_published).toUTCString()}</pubDate><description>${esc(item.summary)}</description></item>`).join('');
+  const rss = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${esc(s.title)} news</title><link>${esc(indexUrl)}</link><atom:link href="${esc(`${indexUrl}feed.xml`)}" rel="self" type="application/rss+xml"/><description>${esc(`Source-linked articles about ${news.topic}.`)}</description>${rssItems}</channel></rss>\n`;
+  await writeFile(join(root, 'feed.json'), `${JSON.stringify(jsonFeed, null, 2)}\n`);
+  await writeFile(join(root, 'feed.xml'), rss);
+  return pages;
 }
 
 /** A short hash of everything in assets/; module imports between assets carry it too. */

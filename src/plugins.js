@@ -26,10 +26,11 @@ import { dirname, join } from 'node:path';
 import { offersHtml } from './hosted-apps.js';
 import { esc } from './seo.js';
 import { fetchSearch, searchCardHtml } from './search.js';
+import { fetchNews } from './news.js';
 
 const require = createRequire(import.meta.url);
 
-export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder', 'builds', 'hosted-apps'];
+export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'news', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder', 'builds', 'hosted-apps'];
 
 /** Resolve a site's `plugins` setting to a Set (default: all of them). */
 export function pluginSet(setting) {
@@ -203,11 +204,20 @@ export function resourcesHtml(s, res, { comments = false, share = false } = {}) 
   </section>`;
 }
 
+/** The latest desk briefing on the landing page. The full article lives under /news/. */
+export function newsCardHtml(s, news) {
+  if (!news?.article) return '';
+  const article = news.article;
+  const url = article.url || `${s.url}news/${article.slug}/`;
+  return `<section class="wl-news-card card stack" aria-labelledby="news-desk"><p class="waitlist-kicker"><span class="badge">${esc(news.topic)} desk</span> Source-backed coverage</p><h2 id="news-desk"><a href="${esc(url)}">${esc(article.title)}</a></h2><p>${esc(article.dek)}</p><ul class="wl-news-tags" aria-label="Topics" role="list">${(article.tags || []).map((tag) => `<li><span class="badge">${esc(tag)}</span></li>`).join('')}</ul><p class="muted">${article.sources?.length || 0} citations · updated ${esc(news.fetchedAt?.slice(0, 10) || 'recently')}</p><a class="button" href="${esc(url)}">Read the latest</a></section>`;
+}
+
 /** RSS 2.0 + JSON Feed for syndication: the page itself, then its resources. */
-export function feeds(s, res) {
+export function feeds(s, res, news = null) {
   const items = [
     { id: s.url, url: s.url, title: `${s.title}: ${s.tagline}`, summary: s.summary || s.tagline, date: `${s.updated}T00:00:00Z` },
     ...(res?.results || []).map((r) => ({ id: r.url, url: r.url, title: r.title, summary: r.summary, date: res.fetchedAt })),
+    ...(news?.articles || []).map((article) => ({ id: article.url, url: article.url, title: article.title, summary: article.dek, date: article.createdAt })),
   ];
   const rss = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${esc(s.title)}</title><link>${esc(s.url)}</link><atom:link href="${esc(s.url)}feed.xml" rel="self" type="application/rss+xml"/><description>${esc(s.tagline)}</description>${items.map((i) => `<item><title>${esc(i.title)}</title><link>${esc(i.url)}</link><guid>${esc(i.id)}</guid><pubDate>${new Date(i.date).toUTCString()}</pubDate><description>${esc(i.summary)}</description></item>`).join('')}</channel></rss>\n`;
   const json = JSON.stringify({ version: 'https://jsonfeed.org/version/1.1', title: s.title, home_page_url: s.url, feed_url: `${s.url}feed.json`, description: s.tagline, items: items.map((i) => ({ id: i.id, url: i.url, title: i.title, summary: i.summary, date_published: new Date(i.date).toISOString() })) }, null, 2) + '\n';
@@ -237,12 +247,13 @@ export function baseSlot(s) {
 }
 
 /** Everything the plugins add to one page: { head, hero, cards, sections, scripts } and files to write. */
-export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, searchOpts = {} } = {}) {
+export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, searchOpts = {}, newsOpts = {} } = {}) {
   const on = s.plugins;
   const slot = baseSlot(s);
   if (on.has('hosted-apps')) { const offers = offersHtml(s); if (offers) slot.sections.push(offers); }
   let res = null;
   let search = null;
+  let news = null;
   if (on.has('search')) {
     search = await fetchSearch(s, { ...(fetchImpl ? { fetchImpl } : {}), cacheDir, ...(maxAgeMs ? { maxAgeMs } : {}), ...searchOpts });
     slot.cards.push(searchCardHtml(s, search));
@@ -258,6 +269,22 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, search
     // pit.world's own tools under each resource: vote, Summarize, Listen (https://pit.world/widgets.js).
     if (res.results.length) slot.scripts.push('<script type="module" src="https://pit.world/widgets.js"></script>');
   }
+  if (on.has('news')) {
+    news = await fetchNews(s, {
+      fetchImpl,
+      cacheDir,
+      ...(maxAgeMs ? { sourceMaxAgeMs: maxAgeMs } : {}),
+      ...newsOpts,
+    });
+    s.newsLive = Boolean(news.article);
+    if (news.article) {
+      slot.sections.push(newsCardHtml(s, news));
+      await writeFile(join(out, 'news.json'), `${JSON.stringify(news, null, 2)}\n`);
+      // Reactions are public on pit.world. Article replies use the house comments board.
+      const widgets = '<script type="module" src="https://pit.world/widgets.js"></script>';
+      if (!slot.scripts.includes(widgets)) slot.scripts.push(widgets);
+    }
+  }
   if (on.has('board')) {
     const dir = dirname(require.resolve('@profullstack/comments'));
     await copyFile(join(dir, 'index.js'), join(out, 'assets', 'comments.js'));
@@ -265,6 +292,11 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, search
     slot.sections.push(`<comments-board dn="${esc(s.dn)}" api="${esc(s.api)}" feed${on.has('share') ? ' share' : ''} title="Discussion"></comments-board>`);
     slot.scripts.push('<script type="module" src="assets/comments.js"></script>');
     slot.head.push(`<link rel="alternate" type="application/rss+xml" title="${esc(s.title)} discussion" href="${esc(s.api)}/api/comments/feed?dn=${encodeURIComponent(s.dn)}">`);
+  }
+  if (on.has('news') && news?.article && !on.has('board')) {
+    const dir = dirname(require.resolve('@profullstack/comments'));
+    await copyFile(join(dir, 'index.js'), join(out, 'assets', 'comments.js'));
+    await copyFile(join(dir, 'core.js'), join(out, 'assets', 'core.js'));
   }
   if (on.has('buyaday')) {
     // @profullstack/marketing-widgets: sell holi.days doors, credited to this site.
@@ -302,12 +334,12 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, search
   }
   if (on.has('promo')) slot.sections.push(promoHtml(await fetchPromo(s)));
   if (on.has('feed')) {
-    const f = feeds(s, res);
+    const f = feeds(s, res, news);
     await writeFile(join(out, 'feed.xml'), f.rss);
     await writeFile(join(out, 'feed.json'), f.json);
     slot.head.push(`<link rel="alternate" type="application/rss+xml" title="${esc(s.title)}" href="feed.xml">`, `<link rel="alternate" type="application/feed+json" title="${esc(s.title)}" href="feed.json">`);
   }
-  return { slot, resources: res, search };
+  return { slot, resources: res, search, news };
 }
 
 // --- book: the Profullstack pitch + our booking widget ------------------------
