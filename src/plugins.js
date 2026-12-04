@@ -206,7 +206,8 @@ export function resourcesHtml(s, res, { comments = false, share = false } = {}) 
 
 /** The latest desk briefing on the landing page. The full article lives under /news/. */
 export function newsCardHtml(s, news) {
-  if (!news?.article) return '';
+  if (!news?.live) return '';
+  if (!news.article) return `<section class="wl-news-card card stack" aria-labelledby="news-desk"><p class="waitlist-kicker"><span class="badge">${esc(news.topic)} desk</span></p><h2 id="news-desk"><a href="${esc(`${s.url}news/`)}">${esc(s.title)} news</a></h2><p>Source-backed coverage appears when this desk has fresh items.</p><a class="button" href="${esc(`${s.url}news/`)}">Visit the news desk</a></section>`;
   const article = news.article;
   const url = article.url || `${s.url}news/${article.slug}/`;
   return `<section class="wl-news-card card stack" aria-labelledby="news-desk"><p class="waitlist-kicker"><span class="badge">${esc(news.topic)} desk</span> Source-backed coverage</p><h2 id="news-desk"><a href="${esc(url)}">${esc(article.title)}</a></h2><p>${esc(article.dek)}</p><ul class="wl-news-tags" aria-label="Topics" role="list">${(article.tags || []).map((tag) => `<li><span class="badge">${esc(tag)}</span></li>`).join('')}</ul><p class="muted">${article.sources?.length || 0} citations · updated ${esc(news.fetchedAt?.slice(0, 10) || 'recently')}</p><a class="button" href="${esc(url)}">Read the latest</a></section>`;
@@ -276,10 +277,11 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, search
       ...(maxAgeMs ? { sourceMaxAgeMs: maxAgeMs } : {}),
       ...newsOpts,
     });
-    s.newsLive = Boolean(news.article);
+    news.live = true;
+    s.newsLive = true;
+    slot.sections.push(newsCardHtml(s, news));
+    await writeFile(join(out, 'news.json'), `${JSON.stringify(news, null, 2)}\n`);
     if (news.article) {
-      slot.sections.push(newsCardHtml(s, news));
-      await writeFile(join(out, 'news.json'), `${JSON.stringify(news, null, 2)}\n`);
       // Reactions are public on pit.world. Article replies use the house comments board.
       const widgets = '<script type="module" src="https://pit.world/widgets.js"></script>';
       if (!slot.scripts.includes(widgets)) slot.scripts.push(widgets);
