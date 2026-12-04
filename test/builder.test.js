@@ -6,7 +6,9 @@ import { join } from 'node:path';
 
 process.env.CROSS_PROMO = 'bundled'; // never reach the CDN from a test
 
-const { builderConfig, builderCommands, repoSlug } = await import('../src/builder.js');
+import { inflateRawSync } from 'node:zlib';
+
+const { builderConfig, builderCommands, builderSchema, dbmlEditorUrl, repoSlug, starterDbml, DBML_SHARE_MAX } = await import('../src/builder.js');
 const { normalize, buildSite } = await import('../src/build.js');
 const { PLUGINS } = await import('../src/plugins.js');
 
@@ -54,7 +56,7 @@ test('a built site has the Build page, the nav link, a home card and a sitemap e
   assert.match(page, /<h1>Build comp\.os with us<\/h1>/);
   assert.match(page, /<link rel="canonical" href="https:\/\/comp\.os\.pit\.world\/builder\/">/);
   assert.match(page, /c0mpute git init comp-os --public/);
-  assert.match(page, /href="https:\/\/dbml\.db\.pit\.world"/);
+  assert.match(page, /href="https:\/\/dbml\.db\.pit\.world\/playground\/\?code=/);
   assert.match(page, /href="https:\/\/feature\.agent\.pit\.world\/\?ref=comp\.os\.pit\.world"/);
   assert.match(page, /30-day trial, no card/);
   assert.match(page, /<waitlist-form /, 'the waitlist form rides along');
@@ -70,4 +72,45 @@ test('with the plugin off there is no page and no link', async () => {
   await buildSite({ name: 'comp.os', plugins: ['form'] }, out, { footers: false, images: false, fetchImpl: okFetch() });
   await assert.rejects(access(join(out, 'builder', 'index.html')));
   assert.ok(!(await readFile(join(out, 'index.html'), 'utf8')).includes('builder/'));
+});
+
+const decode = (url) => JSON.parse(inflateRawSync(Buffer.from(new URL(url).searchParams.get('code'), 'base64url')).toString());
+
+test('the starter schema names the site and its own create command', () => {
+  const dbml = starterDbml(normalize({ name: 'comp.os', title: "Comp's OS" }));
+  assert.match(dbml, /^Project comp_os \{/);
+  assert.match(dbml, /Note: 'Starting schema for Comps OS\. .*c0mpute db create comp-os'/);
+  for (const t of ['members', 'posts', 'comments']) assert.match(dbml, new RegExp(`Table ${t} \\{`));
+  assert.match(dbml, /default: `now\(\)`/);
+});
+
+test('a site uses its own dbml when sites.json gives one', () => {
+  const own = builderSchema(normalize({ name: 'comp.os', builder: { dbml: '  Table kernels { id int [pk] }  ' } }));
+  assert.equal(own, 'Table kernels { id int [pk] }\n');
+  assert.match(builderSchema(normalize({ name: 'comp.os' })), /Table members/);
+});
+
+test('the editor link carries the whole schema in the form dbml.db shares', () => {
+  const dbml = starterDbml(normalize({ name: 'comp.os' }));
+  const url = dbmlEditorUrl(dbml);
+  assert.ok(url.startsWith('https://dbml.db.pit.world/playground/?code='));
+  assert.deepEqual(decode(url), { files: { '/main.dbml': dbml }, folders: [] });
+  assert.ok(new URL(url).searchParams.get('code').length < DBML_SHARE_MAX);
+});
+
+test('a schema too big for a link gets none', () => {
+  const big = Array.from({ length: 4000 }, (_, i) => `Table t${i}_${Math.random().toString(36).slice(2)} { id int [pk] }`).join('\n');
+  assert.equal(dbmlEditorUrl(big), null);
+});
+
+test('a built site publishes schema.dbml and links it open in dbml.db', async () => {
+  const out = await mkdtemp(join(tmpdir(), 'wl-builder-schema-'));
+  await buildSite({ name: 'comp.os', plugins: ['form', 'builder'] }, out, { footers: false, images: false, fetchImpl: okFetch() });
+  const file = await readFile(join(out, 'builder', 'schema.dbml'), 'utf8');
+  assert.match(file, /^Project comp_os \{/);
+  const page = await readFile(join(out, 'builder', 'index.html'), 'utf8');
+  assert.match(page, /href="https:\/\/comp\.os\.pit\.world\/builder\/schema\.dbml"/);
+  const link = /href="(https:\/\/dbml\.db\.pit\.world\/playground\/\?code=[^"]+)"/.exec(page)[1];
+  assert.equal(decode(link).files['/main.dbml'], file);
+  assert.match(page, /dbml\.db\.pit\.world\/mcp/);
 });

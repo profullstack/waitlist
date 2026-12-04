@@ -10,12 +10,80 @@
 //
 // Sign-in is the visitor's own c0mpute account (CoinPay or a passkey), in the
 // CLI (`c0mpute login`) and on the Advisor page. This page has no server.
+import { deflateRawSync } from 'node:zlib';
 import { esc, headTags, clip } from './seo.js';
 
 export const BUILDER_PATH = 'builder/';
 export const FEATURE_AGENT = 'https://feature.agent.pit.world';
 export const DBML_DB = 'https://dbml.db.pit.world';
 export const C0MPUTE = 'https://c0mpute.com';
+/** dbml.db refuses to share a project whose encoded form is longer than this. */
+export const DBML_SHARE_MAX = 15000;
+const DBML_MAX_CHARS = 60_000;
+
+/**
+ * A starting schema for a name with none of its own: members who post and
+ * comment. It is a starting point to edit, not a claim about the product.
+ * Valid DBML, 100 on dbml.db's review (indexes on every foreign key).
+ */
+export function starterDbml(s) {
+  const slug = repoSlug(s.name);
+  return `Project ${slug.replace(/-/g, '_')} {
+  database_type: 'PostgreSQL'
+  Note: 'Starting schema for ${String(s.title).replace(/[\\']/g, '')}. Edit it in dbml.db, then create the database with: c0mpute db create ${slug}'
+}
+
+Table members {
+  id uuid [pk]
+  handle text [not null, unique]
+  email text [not null, unique]
+  created_at timestamptz [not null, default: \`now()\`]
+}
+
+Table posts {
+  id uuid [pk]
+  member_id uuid [not null, ref: > members.id]
+  title text [not null]
+  body text [not null]
+  created_at timestamptz [not null, default: \`now()\`]
+
+  indexes {
+    member_id
+    created_at
+  }
+}
+
+Table comments {
+  id uuid [pk]
+  post_id uuid [not null, ref: > posts.id]
+  member_id uuid [not null, ref: > members.id]
+  body text [not null]
+  created_at timestamptz [not null, default: \`now()\`]
+
+  indexes {
+    post_id
+    member_id
+  }
+}
+`;
+}
+
+/** The site's schema: `builder.dbml` from sites.json when given, else the starter. */
+export function builderSchema(s) {
+  const own = typeof s.builder?.dbml === 'string' ? s.builder.dbml.trim() : '';
+  return own ? `${own.slice(0, DBML_MAX_CHARS)}\n` : starterDbml(s);
+}
+
+/**
+ * A link that opens a schema in the dbml.db editor: the project (one file)
+ * deflated and base64url-encoded into ?code=, the format the editor's own
+ * Share button writes. Null when the schema is too big for a link; the page
+ * then links the editor and the raw file instead.
+ */
+export function dbmlEditorUrl(dbml) {
+  const code = deflateRawSync(Buffer.from(JSON.stringify({ files: { '/main.dbml': dbml }, folders: [] }))).toString('base64url');
+  return code.length > DBML_SHARE_MAX ? null : `${DBML_DB}/playground/?code=${code}`;
+}
 
 /** A repo name c0mpute git accepts: 1-59 of a-z, 0-9 and '-'. */
 export function repoSlug(name) {
@@ -24,8 +92,9 @@ export function repoSlug(name) {
 
 /**
  * `builder` in sites.json:
- *   "builder": { "repo": "c0mpute://<64 hex owner key>/<repo>", "schema": "https://dbml.db.pit.world/..." }
- * Both optional. Without `repo` the page shows how to start one; a value that
+ *   "builder": { "repo": "c0mpute://<64 hex owner key>/<repo>", "dbml": "Table ... { }", "schema": "https://..." }
+ * All optional. `dbml` is the schema itself (the site publishes it as builder/schema.dbml
+ * and links it open in dbml.db); `schema` overrides that link with one of your own. Without `repo` the page shows how to start one; a value that
  * is not a c0mpute repo URL is ignored rather than printed into a command.
  */
 export function builderConfig(raw, name) {
@@ -40,6 +109,7 @@ export function builderConfig(raw, name) {
     slug: repoSlug(name),
     repo: m ? { url: m[0], owner: m[1], name: m[2], https: `https://gateway.c0mpute.com/git/${m[1]}/${m[2]}.git` } : null,
     schema,
+    dbml: typeof r.dbml === 'string' && r.dbml.trim() ? r.dbml : null,
   };
 }
 
@@ -95,9 +165,10 @@ export function builderPageHtml(s, { chrome, rebase }) {
       <p class="muted">Repos are signed by your key and kept in three copies. Private repos are end-to-end encrypted.</p>
     </section>
     <section class="card stack" aria-labelledby="build-data"><h2 id="build-data">2. Data</h2>
-      <p>Design the schema in DBML, review it, then turn it into a live Postgres on the network.</p>
-      <p><a class="button" href="${esc(b.schema || DBML_DB)}" rel="noopener">${b.schema ? `Open the ${esc(s.title)} schema` : 'Open dbml.db'}</a></p>
+      <p>${b.dbml ? `The ${esc(s.title)} schema` : `A starting schema for ${esc(s.title)}`} is a plain <a href="${esc(m.url)}schema.dbml">schema.dbml</a> file on this site. Open it in dbml.db to edit, review and diagram it, then turn it into a live Postgres on the network.</p>
+      <p><a class="button" href="${esc(b.schema || dbmlEditorUrl(builderSchema(s)) || `${DBML_DB}/playground/`)}" rel="noopener">Open the schema in dbml.db</a></p>
       ${pre(cmd.data)}
+      <p class="muted">For agents: dbml.db speaks MCP at <code>${DBML_DB}/mcp</code>.</p>
     </section>
     <section class="card stack" aria-labelledby="build-features"><h2 id="build-features">3. Features</h2>
       <p><a href="${FEATURE_AGENT}/?ref=${ref}" rel="noopener">feature.agent</a> builds a feature for any site from a description and runs it in your browser. Use it to prototype what ${esc(s.title)} should do, on the sites you already use.</p>

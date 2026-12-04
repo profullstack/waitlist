@@ -5,7 +5,7 @@
 import { mkdir, writeFile, copyFile, readFile, readdir } from 'node:fs/promises';
 import { pluginSet, keywordsFor, runPlugins, baseSlot, affiliateConfig } from './plugins.js';
 import { ADVISOR_PATH, advisorCardHtml, advisorContextJson, advisorCorpus, advisorConfig, advisorDataset, advisorMeta, advisorPageHtml } from './advisor.js';
-import { BUILDER_PATH, builderCardHtml, builderConfig, builderMeta, builderPageHtml } from './builder.js';
+import { BUILDER_PATH, builderCardHtml, builderConfig, builderMeta, builderPageHtml, builderSchema } from './builder.js';
 import { boardLive, boardUrl, brandJson, navHtml } from './community.js';
 import {
   TABS, SORTS, tabPath, searchPageHtml, searchPageMeta, searchJson, searchLlms, manifestJson,
@@ -375,6 +375,8 @@ async function writeBuilder(s, out, { footers, slot, ver }) {
     chrome: ({ head, body, spec }) => withAssetVersion(shellHtml(spec, { head, main: `${body}\n<section class="card stack" aria-label="Waitlist"><h2>Get ${esc(s.title)} when it opens</h2>${slot.hero.join('\n')}</section>`, footers, slot: pageSlot }), ver),
   });
   await writeFile(join(dir, 'index.html'), html);
+  // The schema is a static file on the site: nothing to run, and dbml.db opens it from the link.
+  await writeFile(join(dir, 'schema.dbml'), builderSchema(s));
   return { url: builderMeta(s).url, lastmod: s.updated, changefreq: 'weekly' };
 }
 
