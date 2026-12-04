@@ -139,6 +139,8 @@ export function normalize(spec) {
     schema: spec.schema || null,
     audience: spec.audience || '',
     promoAudience: spec.promoAudience || null,
+    gamesTitle: spec.gamesTitle || `Games on ${spec.title || name}`,
+    gamesTopic: spec.gamesTopic || spec.tagline || `${name} daily trivia`,
     booking: spec.booking && typeof spec.booking === 'object' ? spec.booking : null,
     advisor: spec.advisor && typeof spec.advisor === 'object' ? spec.advisor : null,
     builder: builderConfig(spec.builder, name),
@@ -361,6 +363,23 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   await writeFile(join(out, '404.html'), withAssetVersion(pageHtml(s, { footers: foot, noindex: true, slot }), ver));
   const pages = s.searchLive ? await writeSearch(s, search, out, { footers: foot, slot, ver, images }) : [];
   if (s.newsLive) pages.push(...await writeNews(s, news, out, { footers: foot, ver }));
+  if (s.plugins.has('games')) {
+    const { gamesPageHtml } = await import('./games.js');
+    const dir = join(out, 'games');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'index.html'), gamesPageHtml({
+      title: s.gamesTitle,
+      site: s.host,
+      topic: s.gamesTopic,
+      look: s.look,
+      api: 'https://pit.world',
+      assetBase: '../assets',
+      assetVersion: ver,
+      homeUrl: '../',
+      footer: foot,
+    }));
+    pages.push({ url: `${s.url}games/`, lastmod: s.updated, changefreq: 'daily' });
+  }
   if (s.advisorLive) pages.push(await writeAdvisor(s, corpus, out, { footers: foot, slot, ver }));
   if (s.builderLive) pages.push(await writeBuilder(s, out, { footers: foot, slot, ver }));
   s.extraUrls = pages.map((p) => p.url);

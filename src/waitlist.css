@@ -95,6 +95,10 @@ site-advisor { display: block; }
 .wl-news-related small, .wl-news-sources small { display: block; }
 .wl-newsletter { max-width: 44rem; }
 .wl-newsletter p { max-width: 38rem; }
+.waitlist-games-optin { display: flex; align-items: flex-start; gap: .55rem; margin-top: .6rem; max-width: 42rem; color: var(--pf-color-muted, currentColor); font-size: .9rem; }
+.waitlist-games-optin input { flex: none; margin-top: .3rem; }
+.pf-games-link { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--pf-color-primary, currentColor); color: var(--pf-color-on-primary, Canvas); padding: .55rem 1rem; font-weight: 700; text-decoration: none; }
+.pf-games-link:hover { filter: brightness(1.12); }
 @media (max-width: 42rem) {
   .wl-news-ticker li { grid-template-columns: 1fr; gap: .1rem; }
 }

@@ -16,7 +16,7 @@ const okFetch = (calls = []) => async (u) => { calls.push(u); return { ok: true,
 
 test('every plugin is on by default; arrays pick, objects drop', () => {
   assert.deepEqual([...pluginSet(undefined)], PLUGINS);
-  assert.deepEqual([...pluginSet(['form', 'board', 'nope'])], ['form', 'board']);
+  assert.deepEqual([...pluginSet(['form', 'board', 'nope'])], ['form', 'board', 'games']);
   assert.equal(pluginSet({ faq: false }).has('faq'), false);
   assert.equal(pluginSet({ faq: false }).size, PLUGINS.length - 1);
 });
