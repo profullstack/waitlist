@@ -154,6 +154,39 @@ export function normalize(spec) {
 }
 
 /**
+ * Everything under <main>: the site's own links and small print, then the
+ * network footers, on one band in the look's surface colour so the text never
+ * sits straight on a patterned page background (geocities stars, matrix rain).
+ *
+ * The site's block is a <div>, not a <footer>: @profullstack/footer hides every
+ * other <footer> on a page it is on, which used to hide these links.
+ *
+ * "Also at <native name>" only helps on an address other than the native one.
+ * The pit.world relay rewrites Moshpit links to its own host, which turned the
+ * sentence into a link to the page you are on; the script hides it then.
+ */
+export function footZoneHtml(s, footers = '') {
+  const links = [
+    `<a href="./">${esc(s.title)}</a>`,
+    s.searchLive ? '<a href="search/">Search</a>' : '',
+    s.advisorLive ? '<a href="advisor/">Advisor</a>' : '',
+    '<a href="llms.txt">llms.txt</a>',
+    s.moshpit ? '<a href="https://pit.world/directory">pit.world directory</a>' : '',
+  ].filter(Boolean);
+  const native = s.moshpit && s.nativeUrl !== s.url
+    ? ` <span data-wl-native>Also at <a href="${esc(s.nativeUrl)}">${esc(s.nativeUrl.replace(/\/$/, ''))}</a> on the Moshpit.</span>`
+    : '';
+  return `<div class="waitlist-footers">
+<div class="waitlist-foot container">
+  <p class="waitlist-foot-links">${links.join('<span aria-hidden="true"> · </span>')}</p>
+  <p class="waitlist-meta">One email when it opens, nothing else. Hosted on <a href="https://c0mpute.com/hosting">c0mpute</a>.${native}</p>
+</div>
+${footers}
+</div>
+${native ? '<script>document.querySelectorAll("[data-wl-native]").forEach(function(n){var a=n.querySelector("a");if(a&&a.host===location.host)n.hidden=true})</script>' : ''}`;
+}
+
+/**
  * The page shell every page shares: look, A/B script, stylesheets, marquee,
  * footers, scripts and the crawlproof tag. `head` is the page's own SEO head;
  * `main` the inside of <main>.
@@ -177,10 +210,8 @@ ${slot.head.join('\n')}
 ${navHtml(s, { community: s.community ?? null, esc })}
 <main class="container">
   ${main}
-  <p class="waitlist-meta">${s.moshpit ? `Also at <a href="${esc(s.nativeUrl)}">${esc(s.nativeUrl.replace(/\/$/, ''))}</a> on the Moshpit. ` : ''}One email when it opens, nothing else. Hosted on <a href="https://c0mpute.com/hosting">c0mpute</a>.</p>
 </main>
-<footer class="site-footer container"><p class="waitlist-meta">${esc(s.title)} · <a href="llms.txt">llms.txt</a>${s.searchLive ? ' · <a href="search/">search</a>' : ''}${s.moshpit ? ' · <a href="https://pit.world/directory">pit.world directory</a>' : ''}</p></footer>
-${footers}
+${footZoneHtml(s, footers)}
 <script src="assets/charts.global.js"></script>
 <script type="module" src="assets/waitlist.js"></script>
 ${slot.scripts.join('\n')}
