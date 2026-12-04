@@ -120,7 +120,7 @@ The page reports one exposure a day; a signup is the conversion. Both go through
 waitlist API, which holds the CrawlProof token. Stop the experiment with a winner in
 CrawlProof and every page switches to it. Turn it off per site with `"ab": false`.
 
-## Plugins (0.4; buyaday 0.6; book + promo 0.7; affiliate 0.9)
+## Plugins (0.4; buyaday 0.6; book + promo 0.7; affiliate 0.9; paid referral terms 0.13)
 
 Every page showcases all plugins by default. Pick per site in `sites.json`:
 `"plugins": ["form", "board"]` keeps only those, `"plugins": { "faq": false }` drops some.
@@ -141,25 +141,68 @@ Every page showcases all plugins by default. Pick per site in `sites.json`:
 | `promo` | "More from the network": sister properties from the live `@profullstack/cross-promo` catalog, tagged `utm_medium=waitlist`. `"promoAudience": "developers"` (or a list) overrides the audience picked from the hierarchy |
 | `community` | A header bar with Search and a branded **Community** button to the name's own tsbb board (`https://bbs.<name>.pit.world`, sign in with pit.world / CoinPay OAuth 2.1, or `tsbb login <board> --with coinpay`). Linked only once the board answers over HTTPS, so new names gain it as their certificate lands. Writes `brand.json` (look, colours, light/dark, closest tsbb skin) that pit.world's board seed uses to match the site |
 | (search, resources) | Every search item and resource carries pit.world's result tools from `https://pit.world/widgets.js`: vote, Summarize, Listen and Share. They work without an account; on a pit.world host, "Sign in with CoinPay" (OAuth 2.1 + PKCE through pit.world) raises the limits. From a terminal the same account is `pit login` |
-| `affiliate` | Referrals (0.9). Every signup gets a personal link `https://<site>/?ref=<code>`, shown right after joining by `<pf-referral-share>` ("You are #X of Y, N people referred.", copy button, plain X/Bluesky/LinkedIn/email links) and in the confirmation email with a signed status page. A visitor who arrives with `?ref=` keeps a 30-day first-party, first-touch cookie `wl_ref`; their signup credits the referrer once they confirm. Each confirmed referral moves the referrer up `bumpPlaces`. A "Move up the list" section bakes `<pf-referral-leaderboard>` (handles or masked emails only). With `buyaday` on, a door sold to a referred visitor credits the referrer too (holi.days `ref=<code>.<site>`). See below |
+| `affiliate` | Referrals (0.9). Every signup gets a personal link `https://<site>/?ref=<code>`, shown right after joining by `<pf-referral-share>` ("You are #X of Y, N people referred.", copy button, plain X/Bluesky/LinkedIn/email links) and in the confirmation email with a signed status page. A visitor who arrives with `?ref=` keeps a 30-day first-party, first-touch cookie `wl_ref`; their signup credits the referrer once they confirm. Each confirmed referral moves the referrer up `bumpPlaces`. A "Move up the list" section bakes `<pf-referral-leaderboard>` (handles or masked emails only). With `buyaday` on, a door sold to a referred visitor credits the referrer too (holi.days `ref=<code>.<site>`), and since 0.13 the page states the paid terms: the referrer earns `commissionPct` of what that visitor pays and the visitor gets `discountPct` off. See below |
 
 ### Referrals (`affiliate`)
 
 ```json
-{ "name": "comp.lang", "affiliate": { "enabled": true, "bumpPlaces": 3, "leaderboard": true, "leaderboardLimit": 10 } }
+{ "name": "comp.lang", "affiliate": { "enabled": true, "bumpPlaces": 3, "leaderboard": true, "leaderboardLimit": 10, "commissionPct": 20, "discountPct": 10 } }
 ```
 
 All keys are optional (shown with their defaults); `"affiliate": { "enabled": false }` or
 `"plugins": { "affiliate": false }` turns it off. The rules live on the API (moshcoding.com):
 no self-referral (same normalized email: case, `+tags`, Gmail dots), one credit per referred
 person per list, only confirmed signups count, at most 3 credited signups per hashed IP per
-list per day (IPs are HMAC'd, never stored). Nothing here pays or promises money.
+list per day (IPs are HMAC'd, never stored).
+
+#### Paid referrals (0.13)
+
+The only thing a waitlist site sells is a door on a [holi.days](https://holi.days.pit.world)
+calendar, through the `buyaday` block. When a visitor who arrived through someone's referral
+link pays for a door, holi.days takes `discountPct` off the price and records `commissionPct`
+of the amount paid as owed to the referrer.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `commissionPct` | `20` | Percent of what a referred buyer pays that the referrer earns. Whole number, 0..50. |
+| `discountPct` | `10` | Percent off a paid door for the referred buyer. Whole number, 0..50. |
+
+With either above 0 (and both `affiliate` and `buyaday` on) the site says so in three places:
+
+- "Move up the list" gains one paragraph: "When someone you refer buys a calendar door through
+  your link, you earn 20% of what they pay and they get 10% off. We pay commissions in USDC
+  through CoinPay and email you at the address you joined with when you have earnings. Doors
+  booked free with the holi.days badge do not count." The place-bump sentence stays.
+- `<pf-referral-share commission-pct="20" discount-pct="10">`, shown after a signup: "Earn 20%
+  of what people you refer pay. They get 10% off."
+- `<pf-buy-a-day discount-pct="10" commission-pct="20">`: "10% off a paid door with a referral
+  link. Referrers earn 20% of what the buyer pays."
+
+`0` leaves that half out. `"commissionPct": 0, "discountPct": 0` turns the money wording off for
+a site, and it reads as it did before 0.13. A site without `buyaday` says nothing about money
+either: there is nothing on it to buy.
+
+What to know before turning it on:
+
+- **These two keys are wording.** The waitlist moves no money. holi.days applies the discount
+  and keeps the commission ledger from its own `REFERRAL_DISCOUNT_PCT` and
+  `REFERRAL_COMMISSION_PCT` (defaults 10 and 20; live values at
+  `https://holi.days.pit.world/api/v1/referral-terms`). Keep the site's numbers equal to those.
+- **Paid doors need holi.days payments to be open.** holi.days sells a door through CoinPay
+  only when its `COINPAY_API_KEY` is set (`paidBookingOpen` in the terms JSON). While it is
+  closed, nobody can pay for a door, so nobody earns a commission or gets a discount; doors are
+  then only bookable free with the holi.days badge, which never counts.
+- **Payouts are made by hand.** Commissions are owed once the buyer's payment confirms, and
+  paid in USDC through CoinPay by whoever runs holi.days (its admin API lists what is owed per
+  code). The email to the referrer is sent by that person: nothing in this package sends it.
+- A commission is void if the door is refunded, released or hidden before the payout, and a
+  door bought through your own link earns nothing.
 
 Snippet for any page on the same API:
 
 ```html
 <waitlist-form dn="comp.lang" bump="3"></waitlist-form>
-<pf-referral-share bump="3"></pf-referral-share>
+<pf-referral-share bump="3" commission-pct="20" discount-pct="10"></pf-referral-share>
 <pf-referral-leaderboard dn="comp.lang"></pf-referral-leaderboard>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@profullstack/waitlist/src/index.js"></script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@profullstack/marketing-widgets/src/widgets.js"></script>
