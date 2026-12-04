@@ -241,3 +241,26 @@ test('the A/B unit is shared with bbs. and social. through a cookie on the site 
   assert.equal(store.get('wl-unit'), 'fromcookie123');
   assert.match(doc.cookie, /^wl-unit=fromcookie123; Domain=comp\.os\.pit\.world; Path=\/; Max-Age=31536000; SameSite=Lax; Secure$/);
 });
+
+test('a page loads one stylesheet, with every sheet inlined in cascade order', async () => {
+  const { mkdtemp, readFile } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { buildSite } = await import('../src/build.js');
+  const dir = await mkdtemp(join(tmpdir(), 'wl-css-'));
+  await buildSite({ name: 'comp.unix', tagline: 'Unix.', plugins: ['form'] }, dir, { footers: false, images: false, fetchImpl: async () => ({ ok: false }) });
+  const html = await readFile(join(dir, 'index.html'), 'utf8');
+  assert.equal(html.match(/<link rel="stylesheet"/g).length, 1);
+  assert.match(html, /<link rel="stylesheet" href="assets\/site\.css\?v=[0-9a-f]+">/);
+  assert.match(html, /<script defer src="assets\/charts\.global\.js/);
+  const css = await readFile(join(dir, 'assets', 'site.css'), 'utf8');
+  assert.ok(!/@import\b/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), 'no @import left to chain a second request');
+  assert.ok(css.trimStart().startsWith('@layer pf.tokens'), 'the layer order statement stays first');
+  const at = (needle) => css.indexOf(needle);
+  const order = ['/* tokens.css */', '/* widgets.css */', '/* platform.css */', '@layer pf.reset', '/* looks.css */', '/* charts.css */', '/* waitlist.css */'].map(at);
+  assert.ok(order.every((n) => n >= 0), 'every sheet is in the bundle');
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'in the order the separate files cascaded');
+  assert.match(css, /\.waitlist-footers/);
+  // The separate files are still there for anything that links them by name.
+  await readFile(join(dir, 'assets', 'profullstack.css'), 'utf8');
+});

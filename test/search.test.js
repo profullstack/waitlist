@@ -96,7 +96,7 @@ test('build: static search pages per tab and sort, with SEO, sitemap, llms.txt, 
   assert.match(page, /<link rel="canonical" href="https:\/\/comp\.os\.pit\.world\/search\/news\/">/);
   assert.match(page, /<meta property="og:image" content="https:\/\/comp\.os\.pit\.world\/search\/news\/og\.png">/);
   assert.match(page, /"@type":"ItemList"/);
-  assert.match(page, /href="\.\.\/\.\.\/\.\.\/assets\/profullstack\.css\?v=/);
+  assert.match(page, /href="\.\.\/\.\.\/\.\.\/assets\/site\.css\?v=/);
   assert.match(page, /<link rel="manifest" href="\.\.\/\.\.\/\.\.\/site\.webmanifest">/);
   assert.ok(page.indexOf('>New<') < page.indexOf('>Old<'), 'recent puts the newest first');
   assert.match(page, /data-site="2cbffe9d/, 'crawlproof on search pages too');

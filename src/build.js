@@ -202,10 +202,7 @@ export function shellHtml(s, { head, main, footers = '', slot = baseSlot(s) }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${s.ab ? abHeadScript(s.ab, s.look) : ''}
 ${head}
-<link rel="stylesheet" href="assets/profullstack.css">
-<link rel="stylesheet" href="assets/looks.css">
-<link rel="stylesheet" href="assets/charts.css">
-<link rel="stylesheet" href="assets/waitlist.css">
+<link rel="stylesheet" href="assets/site.css">
 ${slot.head.join('\n')}
 </head>
 <body class="waitlist-page">
@@ -215,7 +212,7 @@ ${navHtml(s, { community: s.community ?? null, esc })}
   ${main}
 </main>
 ${footZoneHtml(s, footers)}
-<script src="assets/charts.global.js"></script>
+<script defer src="assets/charts.global.js"></script>
 <script type="module" src="assets/waitlist.js"></script>
 ${slot.scripts.join('\n')}
 ${s.pwa ? '<script>if("serviceWorker"in navigator){var m=document.querySelector(\'link[rel="manifest"]\');if(m)navigator.serviceWorker.register(new URL("sw.js",m.href)).catch(function(){})}</script>' : ''}
@@ -246,6 +243,31 @@ export function pageHtml(s, { footers = '', noindex = false, slot = baseSlot(s) 
   ${s.plugins.has('faq') ? faqHtml(s, { comments: s.plugins.has('board') }) : ''}
   ${slot.sections.join('\n')}`;
   return shellHtml(s, { head: `${headTags(s, { noindex })}\n${jsonLdTag(s)}`, main, footers, slot });
+}
+
+/**
+ * Every stylesheet a page needs, as one file.
+ *
+ * The page used to link four stylesheets, and profullstack.css @imports three
+ * more, which a browser only discovers after the first has arrived. That is
+ * seven requests in two rounds before anything paints, and one slow answer
+ * from a gateway holds the whole page blank. One file is one request.
+ *
+ * Order is the cascade order the separate files had: profullstack.css with its
+ * @imports put in where they stood (its @layer statement stays first), then
+ * looks, charts and the waitlist layer. The separate files are still written,
+ * for anything that links them by name.
+ */
+export async function bundleCss(cssDir, chartsCss, waitlistCss) {
+  const read = (f) => readFile(f, 'utf8');
+  let base = await read(join(cssDir, 'profullstack.css'));
+  for (const m of [...base.matchAll(/@import\s+url\(["']?\.\/([\w.-]+\.css)["']?\)\s*;/g)]) {
+    base = base.replace(m[0], `/* ${m[1]} */\n${await read(join(cssDir, m[1]))}`);
+  }
+  if (/@import\b/.test(base.replace(/\/\*[\s\S]*?\*\//g, ''))) throw new Error('profullstack.css has an @import the bundler does not know how to inline');
+  const rest = [];
+  for (const [label, file] of [['looks.css', join(cssDir, 'looks.css')], ['charts.css', chartsCss], ['waitlist.css', waitlistCss]]) rest.push(`/* ${label} */\n${await read(file)}`);
+  return [base, ...rest].join('\n');
 }
 
 /** Square icon in the look's colors (takes a normalized spec or a bare name). */
@@ -288,6 +310,7 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   await copyFile(join(chartsDir, 'charts.css'), join(out, 'assets', 'charts.css'));
   await copyFile(join(here, 'index.js'), join(out, 'assets', 'waitlist.js'));
   await copyFile(join(here, 'waitlist.css'), join(out, 'assets', 'waitlist.css'));
+  await writeFile(join(out, 'assets', 'site.css'), await bundleCss(cssDir, join(chartsDir, 'charts.css'), join(here, 'waitlist.css')));
   const icon = iconSvg(s);
   await writeFile(join(out, 'assets', 'icon.svg'), icon);
   const og = ogSvg(s);

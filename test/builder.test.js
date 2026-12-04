@@ -60,7 +60,7 @@ test('a built site has the Build page, the nav link, a home card and a sitemap e
   assert.match(page, /href="https:\/\/feature\.agent\.pit\.world\/\?ref=comp\.os\.pit\.world"/);
   assert.match(page, /30-day trial, no card/);
   assert.match(page, /<waitlist-form /, 'the waitlist form rides along');
-  assert.match(page, /href="\.\.\/assets\/waitlist\.css/, 'assets resolve one folder up');
+  assert.match(page, /href="\.\.\/assets\/site\.css/, 'assets resolve one folder up');
   const home = await readFile(join(out, 'index.html'), 'utf8');
   assert.match(home, /<a href="builder\/">Build<\/a>/);
   assert.match(home, /Help build it/);
