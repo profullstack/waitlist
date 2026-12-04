@@ -141,6 +141,29 @@ test('most-read stories come from CrawlProof counts for this site', async () => 
   }
 });
 
+test('invalid model citations fall back to a source briefing without claiming generation', async () => {
+  resetNewsGenerationThrottle();
+  const site = normalize({ name: 'comp.lang', title: 'Programming Languages', searchQuery: 'programming languages' });
+  const result = await fetchNews(site, {
+    fetchImpl: sourceFetch(),
+    cacheDir: await mkdtemp(join(tmpdir(), 'wl-news-invalid-citations-')),
+    generationGapMs: 0,
+    generateStory: async () => ({
+      provider: 'anthropic', model: 'test-model',
+      value: {
+        title: 'Unverified generated title', dek: 'A dek', summary: 'A summary', tags: ['updates'],
+        sections: [
+          { heading: 'One', text: 'Unsupported assertion.', citations: ['source-999'] },
+          { heading: 'Two', text: 'Another unsupported assertion.', citations: ['source-999'] },
+        ],
+      },
+    }),
+  });
+  assert.equal(result.article.generated, false);
+  assert.equal(result.article.provider, null);
+  assert.match(result.article.title, /Sample programming languages story/);
+});
+
 test('the news plugin writes linked index and article pages with participation and no ads', async () => {
   resetNewsGenerationThrottle();
   const out = await mkdtemp(join(tmpdir(), 'wl-news-site-'));

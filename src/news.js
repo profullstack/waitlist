@@ -14,6 +14,7 @@ const HOUR = 60 * 60 * 1000;
 const MAX_SOURCES = 8;
 const HISTORY_DAYS = 14;
 const HISTORY_LIMIT = 20;
+const ARTICLE_GENERATOR_VERSION = 2;
 const RSSAMP_TOPICS = new Set([
   'world', 'us', 'politics', 'business', 'technology', 'science', 'health',
   'sport', 'climate', 'entertainment', 'food', 'travel',
@@ -187,15 +188,6 @@ export async function fetchNewsSources(site, {
   return out;
 }
 
-function parseObject(text) {
-  const source = String(text || '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-  try { return JSON.parse(source); } catch { /* extract a JSON object from a short preamble */ }
-  const start = source.indexOf('{');
-  const end = source.lastIndexOf('}');
-  if (start < 0 || end <= start) return null;
-  try { return JSON.parse(source.slice(start, end + 1)); } catch { return null; }
-}
-
 function validStory(value, sources, topic) {
   if (!value || typeof value !== 'object') return null;
   const ids = new Set(sources.map((s) => s.id));
@@ -250,22 +242,54 @@ export async function generateNewsStory({ site, topic, sources }) {
   // The house router must get a short chance on c0mpute before its paid fallbacks.
   process.env.C0MPUTE_TIMEOUT_MS ||= '12000';
   process.env.C0MPUTE_STALL_MS ||= '8000';
-  const { generateText } = await import('@profullstack/ai-providers');
+  const { generateObject } = await import('@profullstack/ai-providers');
   const compactSources = sources.slice(0, MAX_SOURCES).map(({ id, title, summary, publisher, url, publishedAt }) => ({
     id, title, summary: summary.slice(0, 500), publisher, url, publishedAt,
   }));
-  const response = await generateText({
-    maxTokens: 1100,
+  const sourceIds = compactSources.map((source) => source.id);
+  const jsonSchema = {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      title: { type: 'string', minLength: 1, maxLength: 140 },
+      dek: { type: 'string', minLength: 1, maxLength: 260 },
+      summary: { type: 'string', minLength: 1, maxLength: 600 },
+      sections: {
+        type: 'array', minItems: 2, maxItems: 4,
+        items: {
+          type: 'object', additionalProperties: false,
+          properties: {
+            heading: { type: 'string', minLength: 1, maxLength: 80 },
+            text: { type: 'string', minLength: 1, maxLength: 1400 },
+            citations: { type: 'array', minItems: 1, items: { type: 'string', enum: sourceIds } },
+          },
+          required: ['heading', 'text', 'citations'],
+        },
+      },
+      tags: { type: 'array', maxItems: 6, items: { type: 'string', maxLength: 30 } },
+    },
+    required: ['title', 'dek', 'summary', 'sections', 'tags'],
+  };
+  const schema = (value) => {
+    const story = validStory(value, compactSources, topic);
+    if (!story) throw new Error('Article needs a title, a dek, and at least two sections citing supplied source ids.');
+    return story;
+  };
+  const response = await generateObject({
+    name: 'SourceCitedNewsArticle',
+    schema,
+    jsonSchema,
+    maxTokens: 1500,
+    repairs: 1,
     system: [
       `You are the news editor for ${site}. Write a concise, original briefing about ${topic}.`,
       'Use only the supplied source records. Do not add facts, forecasts, quotes, market numbers, or dates that are not in those records.',
       'Do not copy source wording. Do not use Markdown or em dashes. Never invent or alter a URL.',
-      'Return one JSON object with title, dek, summary, sections [{heading,text,citations:[source id]}], and tags [short strings].',
       'Use 2 to 4 sections. Cite at least one supplied id in every section. Keep the title under 100 characters and the dek under 180.',
     ].join(' '),
     user: JSON.stringify({ site, topic, sources: compactSources }),
   });
-  return { value: parseObject(response.text), provider: response.provider || null, model: response.model || null };
+  return { value: response.object, provider: response.provider || null, model: response.model || null };
 }
 
 function articleSlug(title, signature) {
@@ -332,7 +356,7 @@ export async function fetchNews(site, {
   const cacheFile = cacheDir ? join(cacheDir, `news-current-${hash(site.name)}.json`) : null;
   const current = cacheFile ? await readJson(cacheFile) : null;
   let article = null;
-  if (current?.article && current.sourceSignature === sourceSignature && now - Date.parse(current.generatedAt) < articleMaxAgeMs) {
+  if (current?.article && current.generatorVersion === ARTICLE_GENERATOR_VERSION && current.sourceSignature === sourceSignature && now - Date.parse(current.generatedAt) < articleMaxAgeMs) {
     article = current.article;
   } else {
     let generated = null;
@@ -343,7 +367,7 @@ export async function fetchNews(site, {
       } catch { generated = null; }
     }
     const parsed = validStory(generated?.value || generated, currentSources, topic);
-    const content = parsed || (current?.article && now - Date.parse(current.generatedAt) < 7 * 24 * HOUR
+    const content = parsed || (current?.article && current.generatorVersion === ARTICLE_GENERATOR_VERSION && now - Date.parse(current.generatedAt) < 7 * 24 * HOUR
       ? current.article
       : fallbackStory(topic, currentSources));
     const madeByModel = Boolean(parsed);
@@ -354,14 +378,14 @@ export async function fetchNews(site, {
       topic,
       createdAt: madeByModel ? new Date(now).toISOString() : (current?.article?.createdAt || new Date(now).toISOString()),
       generated: madeByModel || Boolean(content.generated),
-      provider: generated?.provider || content.provider || null,
-      model: generated?.model || content.model || null,
+      provider: madeByModel ? (generated?.provider || null) : (content.provider || null),
+      model: madeByModel ? (generated?.model || null) : (content.model || null),
       sources: currentSources,
       related: sources.slice(MAX_SOURCES, MAX_SOURCES + 6),
     };
     if (cacheFile) {
       await mkdir(cacheDir, { recursive: true });
-      await writeFile(cacheFile, `${JSON.stringify({ generatedAt: new Date(now).toISOString(), sourceSignature, article }, null, 2)}\n`);
+      await writeFile(cacheFile, `${JSON.stringify({ generatorVersion: ARTICLE_GENERATOR_VERSION, generatedAt: new Date(now).toISOString(), sourceSignature, article }, null, 2)}\n`);
     }
   }
 
