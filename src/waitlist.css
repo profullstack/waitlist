@@ -55,3 +55,16 @@
 .waitlist-nav-links a:hover { border-color: currentColor; }
 .waitlist-nav-links a.waitlist-community { background: var(--pf-color-primary, currentColor); color: var(--pf-color-on-primary, #fff); border-color: transparent; font-weight: 700; }
 .waitlist-nav-links a.waitlist-community:hover { filter: brightness(1.1); }
+
+/* advisor plugin: the question box on advisor/ (src/advisor-client.js). */
+site-advisor { display: block; }
+.advisor-section { margin-block-start: 2rem; }
+.advisor-section pre { overflow-x: auto; }
+.advisor-turn { padding-block: 0.6rem; border-block-end: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.advisor-who { margin: 0 0 0.2rem; font-size: 0.8em; }
+.advisor-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.advisor-user .advisor-text { font-weight: 600; }
+.advisor-error { padding: 0.6rem 0.8rem; border: 1px solid currentColor; border-radius: 0.4rem; }
+.advisor-examples { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.advisor-example { font-size: 0.85em; }
+.advisor-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
