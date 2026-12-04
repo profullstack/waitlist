@@ -369,7 +369,9 @@ async function writeSearch(s, search, out, { footers, slot, ver, images }) {
 async function writeBuilder(s, out, { footers, slot, ver }) {
   const dir = join(out, BUILDER_PATH);
   await mkdir(dir, { recursive: true });
-  const pageSlot = { ...slot, cards: [], sections: [] };
+  const pageSlot = { ...slot, cards: [], sections: [], scripts: [...slot.scripts, '<script type="module" src="assets/builder.js"></script>'] };
+  await mkdir(join(out, 'assets'), { recursive: true });
+  await copyFile(join(here, 'builder-client.js'), join(out, 'assets', 'builder.js'));
   const { html } = builderPageHtml(s, {
     rebase,
     chrome: ({ head, body, spec }) => withAssetVersion(shellHtml(spec, { head, main: `${body}\n<section class="card stack" aria-label="Waitlist"><h2>Get ${esc(s.title)} when it opens</h2>${slot.hero.join('\n')}</section>`, footers, slot: pageSlot }), ver),

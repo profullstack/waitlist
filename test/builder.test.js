@@ -114,3 +114,33 @@ test('a built site publishes schema.dbml and links it open in dbml.db', async ()
   assert.equal(decode(link).files['/main.dbml'], file);
   assert.match(page, /dbml\.db\.pit\.world\/mcp/);
 });
+
+test('the Build page links git.<name> and db.<name> and carries a live feature.agent builder', async () => {
+  const { forgeHosts, builderClientConfig } = await import('../src/builder.js');
+  assert.deepEqual(forgeHosts({ name: 'alt.atheism' }), { git: 'https://git.alt.atheism.pit.world/', db: 'https://db.alt.atheism.pit.world/' });
+  assert.equal(forgeHosts({ name: 'not a name' }), null);
+  const c = builderClientConfig({ name: 'alt.atheism', host: 'alt.atheism.pit.world', url: 'https://alt.atheism.pit.world/' });
+  assert.equal(c.fa, 'https://feature.agent.pit.world');
+  assert.equal(c.forge, 'https://pit.world/api/forge');
+  assert.equal(c.git, 'https://git.alt.atheism.pit.world/');
+});
+
+test('the Build page ships the builder script and its config', async () => {
+  const { mkdtemp, readFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { buildSite } = await import('../src/build.js');
+  const out = await mkdtemp(join(tmpdir(), 'wl-builder-'));
+  try {
+    await buildSite({ name: 'alt.atheism', plugins: ['form', 'builder'] }, out, { footers: false, images: false });
+    const html = await readFile(join(out, 'builder', 'index.html'), 'utf8');
+    assert.match(html, /<site-builder>/);
+    assert.match(html, /git\.alt\.atheism\.pit\.world/);
+    assert.match(html, /db\.alt\.atheism\.pit\.world/);
+    assert.match(html, /assets\/builder\.js/);
+    const js = await readFile(join(out, 'assets', 'builder.js'), 'utf8');
+    assert.match(js, /customElements\.define\('site-builder'/);
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+});
