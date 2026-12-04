@@ -120,7 +120,7 @@ The page reports one exposure a day; a signup is the conversion. Both go through
 waitlist API, which holds the CrawlProof token. Stop the experiment with a winner in
 CrawlProof and every page switches to it. Turn it off per site with `"ab": false`.
 
-## Plugins (0.4; buyaday 0.6; book + promo 0.7; affiliate 0.9; paid referral terms 0.13; advisor 0.14; builder 0.15)
+## Plugins (0.4; buyaday 0.6; book + promo 0.7; affiliate 0.9; paid referral terms 0.13; advisor 0.14; builder 0.15; builds 0.17)
 
 Every page showcases all plugins by default. Pick per site in `sites.json`:
 `"plugins": ["form", "board"]` keeps only those, `"plugins": { "faq": false }` drops some.
@@ -144,6 +144,38 @@ Every page showcases all plugins by default. Pick per site in `sites.json`:
 | `builder` | A **Build** page (`builder/`) so the people waiting can help build the app: start or clone its repo on c0mpute git (public repos are kept by the network and free to clone), open the site's schema in dbml.db (a static `builder/schema.dbml`, from `builder.dbml` in sites.json or a starter, linked with the editor's own `?code=` share format, so there is no database service to run) and create a live Postgres with `c0mpute db create`, prototype features with feature.agent (linked with `?ref=<host>`), and take ideas to the name's board. Plain HTML, no script, no server. Settings: `builder: { repo: "c0mpute://<owner key>/<repo>", dbml: "Table ... { }", schema: "https://..." }` (`schema` overrides the dbml.db link); without `repo` the page shows how to start one |
 | (search, resources) | Every search item and resource carries pit.world's result tools from `https://pit.world/widgets.js`: vote, Summarize, Listen and Share. They work without an account; on a pit.world host, "Sign in with CoinPay" (OAuth 2.1 + PKCE through pit.world) raises the limits. From a terminal the same account is `pit login` |
 | `affiliate` | Referrals (0.9). Every signup gets a personal link `https://<site>/?ref=<code>`, shown right after joining by `<pf-referral-share>` ("You are #X of Y, N people referred.", copy button, plain X/Bluesky/LinkedIn/email links) and in the confirmation email with a signed status page. A visitor who arrives with `?ref=` keeps a 30-day first-party, first-touch cookie `wl_ref`; their signup credits the referrer once they confirm. Each confirmed referral moves the referrer up `bumpPlaces`. A "Move up the list" section bakes `<pf-referral-leaderboard>` (handles or masked emails only). With `buyaday` on, a door sold to a referred visitor credits the referrer too (holi.days `ref=<code>.<site>`), and since 0.13 the page states the paid terms: the referrer earns `commissionPct` of what that visitor pays and the visitor gets `discountPct` off. See below |
+| `builds` | Community builds (0.17). A "Build this site" section: one paragraph saying the community is building this name, the current builds baked into the page as `<pf-builds>` (title, author, summary, votes, a Preview link that opens the contributor's own c0mpute site in a new tab, Vote and Report), and the commands a contributor runs. Confirmed waitlist members vote; the owner approves builds and picks the winner. Nothing a contributor publishes is copied into or framed on the page. See below |
+
+### Community builds (`builds`, 0.17)
+
+```json
+{ "name": "comp.lang", "builds": { "enabled": true } }
+```
+
+On by default. `"builds": { "enabled": false }` or `"plugins": { "builds": false }` turns it
+off. The registry lives on the API (moshcoding.com, `/api/builds`); the element is
+`<pf-builds>` from `@profullstack/marketing-widgets` 0.4.
+
+- The list is baked at build time, so it shows with no script and crawlers read it. A full
+  rebuild of every site takes hours, so `<pf-builds>` refreshes the list live on every visit and
+  runs voting and "Start a build" in the browser.
+- A build is a static site the contributor publishes on c0mpute under their own account. The
+  page links to it at `https://gateway.c0mpute.com/s/<site_id>/` (a sandboxed origin that cannot
+  read this site's cookies) with `target="_blank"` and `rel="noopener noreferrer nofollow ugc"`.
+  There is no iframe.
+- The commands on the page:
+
+  ```sh
+  curl -fsSL https://c0mpute.com/install.sh | sh
+  mkdir -p site/.well-known && echo "<your claim>" > site/.well-known/pit-build.txt
+  c0mpute hosting publish ./site --name comp-lang
+  ```
+
+  "Start a build" signs the contributor in with CoinPay, gives them their claim, and verifies
+  the site id c0mpute printed. The build shows once the owner approves it.
+- Voting is for confirmed waitlist members. The link back to the site on the "email confirmed"
+  page (and on the signed status page from the confirmation email) carries a member credential
+  in its fragment; `<pf-builds>` keeps it in `localStorage` and sends it with each vote.
 
 ### Referrals (`affiliate`)
 

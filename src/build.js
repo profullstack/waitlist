@@ -3,7 +3,7 @@
  * for one name, ready for `c0mpute hosting publish <dir> --name <site>`.
  */
 import { mkdir, writeFile, copyFile, readFile, readdir } from 'node:fs/promises';
-import { pluginSet, keywordsFor, runPlugins, baseSlot, affiliateConfig } from './plugins.js';
+import { pluginSet, keywordsFor, runPlugins, baseSlot, affiliateConfig, buildsConfig } from './plugins.js';
 import { ADVISOR_PATH, advisorCardHtml, advisorContextJson, advisorCorpus, advisorConfig, advisorDataset, advisorMeta, advisorPageHtml } from './advisor.js';
 import { BUILDER_PATH, builderCardHtml, builderConfig, builderMeta, builderPageHtml, builderSchema } from './builder.js';
 import { boardLive, boardUrl, brandJson, navHtml } from './community.js';
@@ -121,6 +121,7 @@ export function normalize(spec) {
     crawlproof: spec.crawlproof === undefined ? (moshpit ? MOSHPIT_STATS_SITE : null) : spec.crawlproof,
     plugins: pluginSet(spec.plugins),
     affiliate: affiliateConfig(spec.affiliate),
+    builds: buildsConfig(spec.builds),
     ab: spec.ab === false ? null : { ...DEFAULT_AB, ...(spec.ab || {}) },
     lang: spec.lang || 'en',
     locale: spec.locale || 'en_US',
@@ -147,6 +148,7 @@ export function normalize(spec) {
   s.imageAlt = spec.imageAlt || d.imageAlt;
   if (!s.plugins.has('ab')) s.ab = null;
   if (!s.affiliate.enabled) s.plugins.delete('affiliate');
+  if (!s.builds.enabled) s.plugins.delete('builds');
   if (!s.keywords.length) s.keywords = keywordsFor(s);
   s.resourcesQuery = spec.resourcesQuery || '';
   s.searchQuery = spec.searchQuery || '';

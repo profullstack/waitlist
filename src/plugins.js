@@ -15,6 +15,9 @@
  *   affiliate  referral links, place bumps and a leaderboard (`"affiliate": {...}`, see
  *          affiliateConfig); door sales credit the referrer when buyaday is on, and
  *          the page then states the paid terms (commissionPct / discountPct).
+ *   builds  "Build this site": the community builds of this name (anyone may publish
+ *          one on c0mpute under their own account), previews, member votes and the
+ *          contributor commands (`"builds": {"enabled": true}`, see buildsConfig).
  */
 import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -25,7 +28,7 @@ import { fetchSearch, searchCardHtml } from './search.js';
 
 const require = createRequire(import.meta.url);
 
-export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder'];
+export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder', 'builds'];
 
 /** Resolve a site's `plugins` setting to a Set (default: all of them). */
 export function pluginSet(setting) {
@@ -111,6 +114,37 @@ export async function affiliateHtml(s, { fetchImpl } = {}) {
     <p>${esc(how)}</p>
     ${money ? `<p class="waitlist-referral-terms">${esc(money)}</p>` : ''}
     ${board}
+  </section>`;
+}
+
+/**
+ * The `builds` plugin's settings from sites.json: `"builds": { "enabled": true }`.
+ * On by default; `"builds": { "enabled": false }`, `"builds": false` or
+ * `"plugins": { "builds": false }` turns it off.
+ */
+export function buildsConfig(raw) {
+  const b = raw && typeof raw === 'object' ? raw : {};
+  return { enabled: raw === false ? false : b.enabled !== false };
+}
+
+/**
+ * The "Build this site" section: what community builds are, the current builds
+ * (baked, refreshed live by <pf-builds>, which also runs voting and the start
+ * flow), and the commands a contributor runs. A build is a link to the
+ * contributor's own c0mpute site: nothing of it is copied into or framed on
+ * this page.
+ */
+export async function buildsHtml(s, { fetchImpl } = {}) {
+  const mw = await import('@profullstack/marketing-widgets');
+  const list = await mw.buildsHtml({ dn: s.dn, api: s.api, fetchImpl });
+  const why = `${s.title} is not built yet, and the community is building it. Anyone can publish their own version as a static site on c0mpute, under their own account, and submit it here. Confirmed waitlist members vote, and the owner picks the build that becomes the site.`;
+  return `<section class="stack waitlist-builds" aria-labelledby="builds"><h2 id="builds">Build this site</h2>
+    <p>${esc(why)}</p>
+    ${list}
+    <h3>Publish a build</h3>
+    <p>Install c0mpute, start a build above to get your claim, then run:</p>
+    <pre><code>${esc(`${mw.C0MPUTE_INSTALL}\n${mw.buildCommands({ dn: s.dn })}`)}</code></pre>
+    <p class="muted">c0mpute prints a site id and a URL. Paste the id into "Start a build" to verify it. A build is a static site of 25 MiB or less, shown after the owner approves it. More at <a href="https://c0mpute.com" rel="noopener">c0mpute.com</a>.</p>
   </section>`;
 }
 
@@ -250,6 +284,14 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, search
     const mw = await import('@profullstack/marketing-widgets');
     await copyMarketingWidgets(mw, out, slot);
     slot.sections.push(await affiliateHtml(s, { fetchImpl }));
+  }
+  if (on.has('builds')) {
+    // Community builds of this name (@profullstack/marketing-widgets 0.4 on
+    // moshcoding's /api/builds): the list is baked, <pf-builds> refreshes it and
+    // runs voting and "Start a build". Previews are links to c0mpute, never frames.
+    const mw = await import('@profullstack/marketing-widgets');
+    await copyMarketingWidgets(mw, out, slot);
+    slot.sections.push(await buildsHtml(s, { fetchImpl }));
   }
   if (on.has('book')) {
     await copyFile(join(dirname(new URL(import.meta.url).pathname), 'book.js'), join(out, 'assets', 'book.js'));
