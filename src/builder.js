@@ -17,6 +17,21 @@ export const BUILDER_PATH = 'builder/';
 export const FEATURE_AGENT = 'https://feature.agent.pit.world';
 export const DBML_DB = 'https://dbml.db.pit.world';
 export const C0MPUTE = 'https://c0mpute.com';
+/** pit-forge's public JSON (pit.world proxies it): published features, repos, open data. */
+export const FORGE_API = 'https://pit.world/api/forge';
+
+/** git.<name> and db.<name>: the name's free git host and open database (pit-forge). */
+export function forgeHosts(s) {
+  const name = String(s.name ?? '').toLowerCase();
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name)) return null;
+  return { git: `https://git.${name}.pit.world/`, db: `https://db.${name}.pit.world/` };
+}
+
+/** What <site-builder> (src/builder-client.js) needs, baked into the page. */
+export function builderClientConfig(s) {
+  const f = forgeHosts(s);
+  return { site: s.host, name: s.name, url: s.url, fa: FEATURE_AGENT, forge: FORGE_API, git: f?.git ?? null };
+}
 /** dbml.db refuses to share a project whose encoded form is longer than this. */
 export const DBML_SHARE_MAX = 15000;
 const DBML_MAX_CHARS = 60_000;
@@ -153,6 +168,7 @@ export function builderPageHtml(s, { chrome, rebase }) {
   const b = s.builder;
   const cmd = builderCommands(s);
   const ref = encodeURIComponent(s.host);
+  const forge = forgeHosts(s);
   const body = `<header class="waitlist-hero stack" data-space="md">
     <p class="waitlist-kicker"><a href="../">← ${esc(s.title)}</a> <span class="badge">Build</span></p>
     <h1>${esc(m.h1)}</h1>
@@ -163,17 +179,20 @@ export function builderPageHtml(s, { chrome, rebase }) {
       <p>${b.repo ? `The ${esc(s.title)} repo is public and kept by the network. Clone it:` : `There is no shared ${esc(s.title)} repo yet. Start one: public repos are kept by the network and free to clone.`}</p>
       ${pre(cmd.code)}
       <p class="muted">Repos are signed by your key and kept in three copies. Private repos are end-to-end encrypted.</p>
+      ${forge ? `<p><a class="button" href="${esc(forge.git)}" rel="noopener">${esc(s.name)} on git</a> Free git for ${esc(s.title)}'s open-source and public-domain projects: browse, clone, and (for the name's holder) add repos.</p>` : ''}
     </section>
     <section class="card stack" aria-labelledby="build-data"><h2 id="build-data">2. Data</h2>
       <p>${b.dbml ? `The ${esc(s.title)} schema` : `A starting schema for ${esc(s.title)}`} is a plain <a href="${esc(m.url)}schema.dbml">schema.dbml</a> file on this site. Open it in dbml.db to edit, review and diagram it, then turn it into a live Postgres on the network.</p>
       <p><a class="button" href="${esc(b.schema || dbmlEditorUrl(builderSchema(s)) || `${DBML_DB}/playground/`)}" rel="noopener">Open the schema in dbml.db</a></p>
       ${pre(cmd.data)}
       <p class="muted">For agents: dbml.db speaks MCP at <code>${DBML_DB}/mcp</code>.</p>
+      ${forge ? `<p><a class="button" href="${esc(forge.db)}" rel="noopener">${esc(s.name)} open data</a> The site's database: what its admin publishes, as a table, JSON or CSV.</p>` : ''}
     </section>
     <section class="card stack" aria-labelledby="build-features"><h2 id="build-features">3. Features</h2>
-      <p><a href="${FEATURE_AGENT}/?ref=${ref}" rel="noopener">feature.agent</a> builds a feature for any site from a description and runs it in your browser. Use it to prototype what ${esc(s.title)} should do, on the sites you already use.</p>
+      <p><a href="${FEATURE_AGENT}/?ref=${ref}" rel="noopener">feature.agent</a> builds a feature for ${esc(s.title)} from a description. Describe it here; share what it builds, and the site's admin can publish it.</p>
+      <site-builder><script type="application/json">${JSON.stringify(builderClientConfig(s)).replace(/</g, '\\u003c')}</script><div class="site-builder-live stack">
       <p><a class="button" href="${FEATURE_AGENT}/?ref=${ref}" rel="noopener">Try feature.agent</a></p>
-      <p class="muted">30-day trial, no card. Then a few builds a day free, or Pro.</p>
+      <p class="muted">30-day trial, no card. Then a few builds a day free, or Pro.</p></div></site-builder>
     </section>
     <section class="card stack" aria-labelledby="build-ideas"><h2 id="build-ideas">4. Ideas</h2>
       <p>Say what you want built, or pick up what someone else asked for.</p>
