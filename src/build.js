@@ -339,7 +339,7 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   const foot = footers ? await renderFooters(s, { fetchImpl }) : '';
   const { slot, search, resources, news } = await runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, searchOpts, newsOpts });
   s.searchLive = Boolean(search?.live?.length);
-  s.newsLive = Boolean(news?.article);
+  s.newsLive = Boolean(news?.live);
   // advisor: a page that answers from what this build holds. Too little to go on, no page.
   const corpus = s.plugins.has('advisor') ? advisorCorpus(s, { search, resources }) : [];
   s.advisorLive = corpus.length >= ADVISOR_MIN_DOCS;
@@ -447,7 +447,7 @@ async function writeAdvisor(s, corpus, out, { footers, slot, ver }) {
 
 /** Write the niche news index and its source-cited article pages. */
 async function writeNews(s, news, out, { footers, ver }) {
-  if (!news?.article) return [];
+  if (!news?.live) return [];
   const root = join(out, 'news');
   await mkdir(root, { recursive: true });
   const pageSlot = {
@@ -457,10 +457,10 @@ async function writeNews(s, news, out, { footers, ver }) {
       `<link rel="alternate" type="application/rss+xml" title="${esc(s.title)} comments" href="${esc(`${s.api}/api/comments/feed?dn=${encodeURIComponent(s.dn)}`)}">`,
     ],
     hero: [], cards: [], sections: [],
-    scripts: [
+    scripts: news.article ? [
       '<script type="module" src="assets/comments.js"></script>',
       '<script type="module" src="https://pit.world/widgets.js"></script>',
-    ],
+    ] : [],
   };
   const pages = [];
   const indexUrl = `${s.url}news/`;

@@ -224,3 +224,38 @@ test('the news plugin can be turned off and does not invoke generation without s
   await assert.rejects(access(join(out, 'news')));
   assert.doesNotMatch(await readFile(join(out, 'index.html'), 'utf8'), /News/);
 });
+
+test('an empty news desk stays visible with its signup and feeds, without inventing an article', async () => {
+  const out = await mkdtemp(join(tmpdir(), 'wl-news-empty-'));
+  const cache = await mkdtemp(join(tmpdir(), 'wl-news-empty-cache-'));
+  let generatedCalls = 0;
+  const fetchEmpty = async () => ({ ok: true, json: async () => ({ items: [] }) });
+  const site = await buildSite({ name: 'comp.lang', title: 'comp.lang', searchQuery: 'programming languages', plugins: ['form', 'news'] }, out, {
+    footers: false,
+    images: false,
+    fetchImpl: fetchEmpty,
+    cacheDir: cache,
+    newsOpts: { generateStory: async () => { generatedCalls += 1; } },
+  });
+  assert.equal(site.newsLive, true);
+  assert.equal(generatedCalls, 0);
+  const home = await readFile(join(out, 'index.html'), 'utf8');
+  const index = await readFile(join(out, 'news', 'index.html'), 'utf8');
+  const data = JSON.parse(await readFile(join(out, 'news.json'), 'utf8'));
+  const feed = JSON.parse(await readFile(join(out, 'news', 'feed.json'), 'utf8'));
+  assert.match(home, /href="news\/"/);
+  assert.match(home, /Visit the news desk/);
+  assert.match(index, /No fresh reports yet/);
+  assert.match(index, /Most read this week/);
+  assert.match(index, /Related stories/);
+  assert.match(index, /Email roundup/);
+  assert.match(index, /waitlist-form dn="comp\.lang\.news"/);
+  assert.match(index, /comp\.lang news/);
+  assert.equal(data.article, null);
+  assert.equal(data.live, true);
+  assert.deepEqual(feed.items, []);
+  assert.doesNotMatch(home, /data-cp-ad|crawlproof\.com\/api\/ads\/frame/i);
+  assert.doesNotMatch(index, /data-cp-ad|crawlproof\.com\/api\/ads\/frame/i);
+  assert.match(await readFile(join(out, 'sitemap.xml'), 'utf8'), /\/news\//);
+  await assert.rejects(access(join(out, 'news', 'undefined', 'index.html')));
+});

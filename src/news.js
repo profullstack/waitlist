@@ -435,7 +435,19 @@ export function newsNewsletterHtml(site) {
 
 export function newsIndexBody(site, news) {
   const article = news.article;
-  if (!article) return `<header class="waitlist-hero stack"><p class="waitlist-kicker"><span class="badge">News desk</span></p><h1>${esc(site.title)} news</h1><p>Source-backed coverage for ${esc(news.topic)} will appear when this desk has fresh items.</p></header>`;
+  if (!article) {
+    const mostRead = news.mostRead?.length
+      ? `<ol>${news.mostRead.map((x) => `<li><a href="${esc(x.url)}">${esc(x.title)}</a> <small>${Number(x.reads).toLocaleString()} reads</small></li>`).join('')}</ol>`
+      : '<p class="muted">Reader counts will appear as people open stories on this desk.</p>';
+    const briefings = news.articles?.length
+      ? `<ol>${news.articles.map((item) => `<li><a href="${esc(item.url)}">${esc(item.title)}</a> <small>${esc(dateLabel(item.createdAt))}</small></li>`).join('')}</ol>`
+      : '<p class="muted">No fresh reports yet. This desk will publish when its sources have relevant updates.</p>';
+    return `<header class="waitlist-hero stack"><p class="waitlist-kicker"><span class="badge">${esc(news.topic)} desk</span></p><h1>${esc(site.title)} news</h1><p>Source-backed coverage for ${esc(news.topic)} will appear when this desk has fresh items.</p></header>
+      ${newsTickerHtml(news)}
+      <div class="grid" data-columns="2"><section class="card stack" aria-labelledby="most-read"><h2 id="most-read">Most read this week</h2>${mostRead}</section><section class="card stack" aria-labelledby="related-stories"><h2 id="related-stories">Related stories</h2><p class="muted">Related coverage will appear as this desk adds fresh reports.</p></section></div>
+      ${newsNewsletterHtml(site)}
+      <section class="stack" aria-labelledby="all-stories"><h2 id="all-stories">Recent briefings</h2>${briefings}</section>`;
+  }
   const mostRead = news.mostRead?.length
     ? `<ol>${news.mostRead.map((x) => `<li><a href="${esc(x.url)}">${esc(x.title)}</a> <small>${Number(x.reads).toLocaleString()} reads</small></li>`).join('')}</ol>`
     : '<p class="muted">Reader counts will appear as people open stories on this desk.</p>';
