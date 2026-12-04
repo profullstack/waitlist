@@ -67,7 +67,8 @@
 
 /* advisor plugin: the question box on advisor/ (src/advisor-client.js). */
 site-advisor { display: block; }
-.advisor-section { margin-block-start: 2rem; }
+.advisor-section, .builder-section { margin-block-start: 2rem; }
+.builder-section pre, .card pre { overflow-x: auto; }
 .advisor-section pre { overflow-x: auto; }
 .advisor-turn { padding-block: 0.6rem; border-block-end: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
 .advisor-who { margin: 0 0 0.2rem; font-size: 0.8em; }
