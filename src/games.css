@@ -1,0 +1,41 @@
+:root { color-scheme: dark; --game-bg: #10151b; --game-card: #18212a; --game-line: #33424e; --game-text: #edf4f3; --game-dim: #a9b8b8; --game-accent: #71e2bd; }
+html[data-look="matrix"] { --game-bg: #08130c; --game-card: #0c2012; --game-line: #26713b; --game-accent: #76ff8e; }
+html[data-look="amber"], html[data-look="terminal"] { --game-bg: #17140b; --game-card: #211c10; --game-line: #685026; --game-accent: #ffd36a; }
+html[data-look="synthwave"], html[data-look="vaporwave"] { --game-bg: #171026; --game-card: #25163a; --game-line: #583d7b; --game-accent: #f28eff; }
+html[data-look="geocities"], html[data-look="aol"] { --game-bg: #0d1729; --game-card: #142644; --game-line: #3866ad; --game-accent: #79d8ff; }
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(ellipse at 70% -10%, #23413d, transparent 38rem), var(--game-bg); color: var(--game-text); font: 16px/1.55 system-ui, sans-serif; }
+a { color: var(--game-accent); }
+.pf-games-shell { width: min(100% - 2rem, 54rem); margin: 0 auto; padding: 2rem 0 3.5rem; }
+.pf-games-head { padding: 1rem 0 1.5rem; }
+.pf-games-back { font-size: .9rem; text-decoration: none; }
+.pf-games-kicker { margin: 1.4rem 0 .25rem; color: var(--game-accent); font-size: .78rem; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+.pf-games-head h1 { margin: .2rem 0; font-size: clamp(2.2rem, 7vw, 4rem); line-height: 1.05; letter-spacing: -.04em; }
+.pf-games-intro { max-width: 38rem; color: var(--game-dim); }
+.pf-games-panel, .pf-games-board { border: 1px solid var(--game-line); border-radius: 1.2rem; background: color-mix(in srgb, var(--game-card) 92%, transparent); padding: clamp(1rem, 4vw, 2rem); box-shadow: 0 1rem 3rem #0003; }
+.pf-games-subscribe { margin-top: 1.2rem; padding: clamp(1rem, 4vw, 1.5rem); border: 1px solid var(--game-line); border-radius: 1rem; background: var(--game-card); }
+.pf-games-subscribe h2 { margin: 0; }
+.pf-games-subscribe p { color: var(--game-dim); }
+.pf-games-email-row { display: flex; flex-wrap: wrap; gap: .6rem; }
+.pf-games-email-row input { flex: 1 1 15rem; min-width: 0; border: 1px solid var(--game-line); border-radius: .6rem; background: #0c1216; color: var(--game-text); padding: .7rem .8rem; font: inherit; }
+.pf-games-email-row button { border: 0; border-radius: .6rem; background: var(--game-accent); color: #09251d; padding: .7rem 1rem; font: inherit; font-weight: 750; cursor: pointer; }
+.pf-games-email-row button:disabled { opacity: .65; cursor: wait; }
+.pf-games-email-row :focus-visible { outline: 3px solid var(--game-accent); outline-offset: 2px; }
+.pf-games-panel { min-height: 15rem; }
+.pf-games-status { margin: 0 0 1rem; color: var(--game-dim); }
+.pf-games-question { margin: .7rem 0 1.3rem; font-size: clamp(1.25rem, 3vw, 1.7rem); line-height: 1.3; }
+.pf-games-options { display: grid; gap: .7rem; }
+.pf-games-options button, .pf-games-start { display: block; width: 100%; border: 1px solid #527066; border-radius: .8rem; background: #202e34; color: var(--game-text); padding: .9rem 1rem; font: inherit; text-align: left; cursor: pointer; }
+.pf-games-options button:hover, .pf-games-start:hover { border-color: var(--game-accent); background: #243e3a; }
+.pf-games-options button:focus-visible, .pf-games-start:focus-visible, .pf-games-name:focus-visible { outline: 3px solid var(--game-accent); outline-offset: 2px; }
+.pf-games-start { width: auto; margin-top: 1rem; background: var(--game-accent); color: #09251d; font-weight: 750; text-align: center; }
+.pf-games-name { width: min(100%, 20rem); border: 1px solid var(--game-line); border-radius: .6rem; background: #0c1216; color: var(--game-text); padding: .7rem .8rem; font: inherit; }
+.pf-games-board { display: grid; grid-template-columns: minmax(9rem, .8fr) 1.5fr; gap: 1rem; align-items: start; margin-top: 1.2rem; }
+.pf-games-board h2 { margin: 0; font-size: 1.4rem; }
+.pf-games-board ol { margin: .2rem 0; padding-left: 1.5rem; }
+.pf-games-board li { padding: .3rem 0; color: var(--game-dim); }
+.pf-games-board li strong { color: var(--game-text); }
+.pf-games-note, .pf-games-footer { color: var(--game-dim); font-size: .85rem; }
+.pf-games-footer { border-top: 1px solid var(--game-line); padding: 1.2rem max(1rem, calc((100% - 54rem) / 2)); }
+.pf-games-footer > a { display: inline-block; margin-right: 1rem; }
+@media (max-width: 36rem) { .pf-games-board { grid-template-columns: 1fr; } }
