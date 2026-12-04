@@ -1,0 +1,261 @@
+{
+  "upstream": "https://github.com/profullstack/coinpayportal/blob/050467f43ceecf34d585bcf7fe7a6b8184edd025/src/lib/partners/logos.ts",
+  "entries": [
+    {
+      "app": "pay",
+      "title": "CoinPay",
+      "host": "coinpayportal.com",
+      "role": "platform",
+      "repository": "coinpayportal",
+      "pitch": "Accept crypto payments and keep track of bank, card and wallet activity."
+    },
+    {
+      "app": "gigs",
+      "title": "Ugig",
+      "host": "ugig.net",
+      "role": "verified-fleet",
+      "repository": "ugig.net",
+      "pitch": "Publish paid gigs for people and AI agents."
+    },
+    {
+      "app": "smshub",
+      "title": "SMSHub",
+      "host": "smshub.dev",
+      "role": "verified-fleet",
+      "repository": "smshub",
+      "pitch": "Manage messages from a shared SMS inbox."
+    },
+    {
+      "app": "seo",
+      "title": "CrawlProof",
+      "host": "crawlproof.com",
+      "role": "verified-fleet",
+      "repository": "crawlproof.com",
+      "pitch": "Measure site traffic and discoverability."
+    },
+    {
+      "app": "pair",
+      "title": "PairUX",
+      "host": "pairux.com",
+      "role": "verified-fleet",
+      "repository": "pairux.com",
+      "pitch": "Share a screen and collaborate on support sessions."
+    },
+    {
+      "app": "threatcrush",
+      "title": "ThreatCrush",
+      "host": "threatcrush.com",
+      "role": "verified-fleet",
+      "repository": "threatcrush",
+      "pitch": "Track software security findings."
+    },
+    {
+      "app": "bittorrented",
+      "title": "bittorrented",
+      "host": "bittorrented.com",
+      "role": "verified-fleet",
+      "repository": "media-streamer",
+      "pitch": "Browse and stream media."
+    },
+    {
+      "app": "nichedb",
+      "title": "nichedb",
+      "host": "nichedb.dev",
+      "role": "verified-fleet",
+      "repository": "niche-db",
+      "pitch": "Publish feeds built from public data."
+    },
+    {
+      "app": "logicsrc",
+      "title": "logicsrc",
+      "host": "logicsrc.com",
+      "role": "verified-fleet",
+      "repository": "logicsrc",
+      "pitch": "Find open specifications for people and AI agents."
+    },
+    {
+      "app": "sh1pt",
+      "title": "sh1pt",
+      "host": "sh1pt.com",
+      "role": "verified-fleet",
+      "repository": "sh1pt",
+      "pitch": "Build, publish and promote an app."
+    },
+    {
+      "app": "outreachgraph",
+      "title": "OutreachGraph",
+      "host": "outreachgraph.com",
+      "role": "verified-fleet",
+      "repository": "outreachgraph",
+      "pitch": "Organize leads and outreach."
+    },
+    {
+      "app": "ads",
+      "title": "ad.network",
+      "host": "ad.network",
+      "role": "verified-fleet",
+      "repository": null,
+      "pitch": "Explore advertising services for publishers."
+    },
+    {
+      "app": "nixamp",
+      "title": "nixamp",
+      "host": "nixamp.com",
+      "role": "verified-fleet",
+      "repository": "nixamp",
+      "pitch": "Run a live audio or video station."
+    },
+    {
+      "app": "c0upons",
+      "title": "c0upons",
+      "host": "c0upons.com",
+      "role": "verified-fleet",
+      "repository": "c0upons",
+      "pitch": "Publish and discover coupons."
+    },
+    {
+      "app": "d0rz",
+      "title": "d0rz",
+      "host": "d0rz.com",
+      "role": "verified-fleet",
+      "repository": null,
+      "pitch": "Request early access to a managed d0rz service."
+    },
+    {
+      "app": "bl0ggers",
+      "title": "bl0ggers",
+      "host": "bl0ggers.com",
+      "role": "verified-fleet",
+      "repository": null,
+      "pitch": "Discover blogs and RSS feeds."
+    },
+    {
+      "app": "nightcell7",
+      "title": "nightcell7",
+      "host": "nightcell7.com",
+      "role": "verified-fleet",
+      "repository": "nightcell7",
+      "pitch": "Play the episodic NIGHTCELL 7 game."
+    },
+    {
+      "app": "hqtui",
+      "title": "HQTUI",
+      "host": "hqtui.com",
+      "role": "verified-fleet",
+      "repository": "hqtui",
+      "pitch": "Build terminal dashboards with HQTUI."
+    },
+    {
+      "app": "genrewatch",
+      "title": "genrewatch",
+      "host": "genrewatch.com",
+      "role": "verified-fleet",
+      "repository": "genrewatch.com",
+      "pitch": "Track upcoming releases by genre."
+    },
+    {
+      "app": "tipoffwatch",
+      "title": "tipoffwatch",
+      "host": "tipoffwatch.com",
+      "role": "verified-fleet",
+      "repository": "tipoffwatch.com",
+      "pitch": "Follow team schedules and game reminders."
+    },
+    {
+      "app": "watchnews",
+      "title": "watchnews",
+      "host": "watchnews.now",
+      "role": "verified-fleet",
+      "repository": "watchnews.now",
+      "pitch": "Follow newsrooms and their coverage."
+    },
+    {
+      "app": "ch4nnels",
+      "title": "ch4nnels",
+      "host": "ch4nnels.com",
+      "role": "verified-fleet",
+      "repository": null,
+      "pitch": "Request early access to a managed ch4nnels service."
+    },
+    {
+      "app": "typeheard",
+      "title": "typeheard",
+      "host": "typeheard.com",
+      "role": "verified-fleet",
+      "repository": "typeheard.com",
+      "pitch": "Transcribe recordings."
+    },
+    {
+      "app": "tleehealth",
+      "title": "tleehealth",
+      "host": "tleehealth.com",
+      "role": "verified-fleet",
+      "repository": "tleehealth.com",
+      "pitch": "Explore tools for practice management."
+    },
+    {
+      "app": "aiornot",
+      "title": "AIorNot",
+      "host": "aiornot.vote",
+      "role": "verified-fleet",
+      "repository": "aiornot.vote",
+      "pitch": "Vote on whether an image is AI-generated."
+    },
+    {
+      "app": "b1dz",
+      "title": "b1dz",
+      "host": "b1dz.com",
+      "role": "verified-fleet",
+      "repository": "b1dz.com",
+      "pitch": "Track market and auction opportunities."
+    },
+    {
+      "app": "qaaas",
+      "title": "qaaas",
+      "host": "qaaas.dev",
+      "role": "verified-fleet",
+      "repository": null,
+      "pitch": "Request software quality assurance checks."
+    },
+    {
+      "app": "wx93",
+      "title": "wx93",
+      "host": "wx93.me",
+      "role": "verified-fleet",
+      "repository": "wx93.me",
+      "pitch": "Create and track short links."
+    },
+    {
+      "app": "recipepdfs",
+      "title": "recipepdfs",
+      "host": "recipepdfs.com",
+      "role": "verified-fleet",
+      "repository": "recipepdfs.com",
+      "pitch": "Browse recipes in PDF format."
+    },
+    {
+      "app": "bg0ne",
+      "title": "bg0ne",
+      "host": "bg0ne.com",
+      "role": "verified-fleet",
+      "repository": "bg0ne.com",
+      "pitch": "Remove the background from an image."
+    },
+    {
+      "app": "profullstack",
+      "title": "Profullstack",
+      "host": "profullstack.com",
+      "role": "verified-fleet",
+      "repository": null,
+      "pitch": "Explore Profullstack software and services."
+    },
+    {
+      "app": "compute",
+      "title": "c0mpute",
+      "host": "c0mpute.com",
+      "role": "infrastructure",
+      "repository": "c0mpute",
+      "pitch": "Run jobs across distributed compute workers."
+    }
+  ]
+}

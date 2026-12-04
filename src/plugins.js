@@ -23,12 +23,13 @@ import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
+import { offersHtml } from './hosted-apps.js';
 import { esc } from './seo.js';
 import { fetchSearch, searchCardHtml } from './search.js';
 
 const require = createRequire(import.meta.url);
 
-export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder', 'builds'];
+export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder', 'builds', 'hosted-apps'];
 
 /** Resolve a site's `plugins` setting to a Set (default: all of them). */
 export function pluginSet(setting) {
@@ -239,6 +240,7 @@ export function baseSlot(s) {
 export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, searchOpts = {} } = {}) {
   const on = s.plugins;
   const slot = baseSlot(s);
+  if (on.has('hosted-apps')) { const offers = offersHtml(s); if (offers) slot.sections.push(offers); }
   let res = null;
   let search = null;
   if (on.has('search')) {

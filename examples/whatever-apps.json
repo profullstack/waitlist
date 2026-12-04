@@ -1,0 +1,450 @@
+[
+  {
+    "name": "pay.whatever",
+    "title": "CoinPay on .whatever",
+    "tagline": "Accept crypto payments and keep track of bank, card and wallet activity.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "gigs.whatever",
+    "title": "Ugig on .whatever",
+    "tagline": "Publish paid gigs for people and AI agents.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "smshub.whatever",
+    "title": "SMSHub on .whatever",
+    "tagline": "Manage messages from a shared SMS inbox.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "seo.whatever",
+    "title": "CrawlProof on .whatever",
+    "tagline": "Measure site traffic and discoverability.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "pair.whatever",
+    "title": "PairUX on .whatever",
+    "tagline": "Share a screen and collaborate on support sessions.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "threatcrush.whatever",
+    "title": "ThreatCrush on .whatever",
+    "tagline": "Track software security findings.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "bittorrented.whatever",
+    "title": "bittorrented on .whatever",
+    "tagline": "Browse and stream media.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "nichedb.whatever",
+    "title": "nichedb on .whatever",
+    "tagline": "Publish feeds built from public data.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "logicsrc.whatever",
+    "title": "logicsrc on .whatever",
+    "tagline": "Find open specifications for people and AI agents.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "sh1pt.whatever",
+    "title": "sh1pt on .whatever",
+    "tagline": "Build, publish and promote an app.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "outreachgraph.whatever",
+    "title": "OutreachGraph on .whatever",
+    "tagline": "Organize leads and outreach.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "ads.whatever",
+    "title": "ad.network on .whatever",
+    "tagline": "Explore advertising services for publishers.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "nixamp.whatever",
+    "title": "nixamp on .whatever",
+    "tagline": "Run a live audio or video station.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "c0upons.whatever",
+    "title": "c0upons on .whatever",
+    "tagline": "Publish and discover coupons.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "d0rz.whatever",
+    "title": "d0rz on .whatever",
+    "tagline": "Request early access to a managed d0rz service.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "bl0ggers.whatever",
+    "title": "bl0ggers on .whatever",
+    "tagline": "Discover blogs and RSS feeds.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "nightcell7.whatever",
+    "title": "nightcell7 on .whatever",
+    "tagline": "Play the episodic NIGHTCELL 7 game.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "hqtui.whatever",
+    "title": "HQTUI on .whatever",
+    "tagline": "Build terminal dashboards with HQTUI.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "genrewatch.whatever",
+    "title": "genrewatch on .whatever",
+    "tagline": "Track upcoming releases by genre.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "tipoffwatch.whatever",
+    "title": "tipoffwatch on .whatever",
+    "tagline": "Follow team schedules and game reminders.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "watchnews.whatever",
+    "title": "watchnews on .whatever",
+    "tagline": "Follow newsrooms and their coverage.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "ch4nnels.whatever",
+    "title": "ch4nnels on .whatever",
+    "tagline": "Request early access to a managed ch4nnels service.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "typeheard.whatever",
+    "title": "typeheard on .whatever",
+    "tagline": "Transcribe recordings.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "tleehealth.whatever",
+    "title": "tleehealth on .whatever",
+    "tagline": "Explore tools for practice management.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "aiornot.whatever",
+    "title": "AIorNot on .whatever",
+    "tagline": "Vote on whether an image is AI-generated.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "b1dz.whatever",
+    "title": "b1dz on .whatever",
+    "tagline": "Track market and auction opportunities.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "qaaas.whatever",
+    "title": "qaaas on .whatever",
+    "tagline": "Request software quality assurance checks.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "wx93.whatever",
+    "title": "wx93 on .whatever",
+    "tagline": "Create and track short links.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "recipepdfs.whatever",
+    "title": "recipepdfs on .whatever",
+    "tagline": "Browse recipes in PDF format.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "bg0ne.whatever",
+    "title": "bg0ne on .whatever",
+    "tagline": "Remove the background from an image.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "profullstack.whatever",
+    "title": "Profullstack on .whatever",
+    "tagline": "Explore Profullstack software and services.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  },
+  {
+    "name": "compute.whatever",
+    "title": "c0mpute on .whatever",
+    "tagline": "Run jobs across distributed compute workers.",
+    "about": "Join the early-access list for a c0mpute-hosted edition.",
+    "plugins": [
+      "form",
+      "hosted-apps"
+    ],
+    "hostedApps": {
+      "namespace": "whatever",
+      "excludeSelf": true
+    }
+  }
+]
