@@ -55,20 +55,36 @@ export function offersFor(s) {
     .map((app) => ({ app, ...catalog[app], ...appHost(app, ns), primary: catalog[app].host }))
     .filter((o) => !spec.excludeSelf || o.dn !== name);
 }
+/**
+ * The hosted apps as a directory with ONE signup, not a form per app.
+ *
+ * This used to render a <details> with its own <waitlist-form> for every app:
+ * 32 email forms on one page. Now each app is a row (name, what it does, a link
+ * to the property that exists today) on a card, so the text never sits on a
+ * patterned page background, and a single form with an app picker
+ * joins that app's list. <waitlist-form> reads its `dn` when it is submitted,
+ * so the picker only has to set that attribute.
+ */
 export function offersHtml(s) {
   const offers = offersFor(s);
   if (!offers.length) return '';
-  return `<section class="stack" aria-label="Hosted apps"><h2>Apps for this namespace</h2>
-  <p>Join an early-access list for a managed edition on the c0mpute peer-to-peer cloud. Each app has its own list.</p>
-  ${offers
+  const ns = offers[0].dn.slice(offers[0].app.length + 1);
+  const rows = offers
     .map(
-      (
-        o,
-      ) => `<details class="card"><summary><strong>${esc(o.title)}</strong> · ${esc(o.host)}</summary>
-  <p>${esc(o.pitch)}</p><p>Planned service · <a href="https://${esc(o.primary)}">Current property</a>${o.repository ? ' · <a href="https://github.com/profullstack/' + esc(o.repository) + '">Source repository</a>' : ' · Deployment source pending verification'}</p>
-  <waitlist-form dn="${esc(o.dn)}" api="${esc(s.api)}" label="Email for ${esc(o.title)} early access" button="Join the ${esc(o.title)} list"></waitlist-form></details>`,
+      (o) =>
+        `<li><a href="https://${esc(o.primary)}" rel="noopener"><strong>${esc(o.title)}</strong></a> <span>${esc(o.pitch)}</span></li>`,
     )
-    .join('')}</section>`;
+    .join('');
+  const options = offers.map((o) => `<option value="${esc(o.dn)}">${esc(o.title)}</option>`).join('');
+  return `<section class="stack hosted-apps" aria-labelledby="hosted-apps-h"><h2 id="hosted-apps-h">Apps for this namespace</h2>
+  <p>${offers.length} apps are planned as managed editions under ${esc(ns)}, on the c0mpute peer-to-peer cloud. None is open yet. Each name links to the app as it runs today.</p>
+  <div class="card hosted-apps-dir"><ul class="hosted-apps-list" role="list">${rows}</ul></div>
+  <div class="card stack hosted-apps-join"><h3>Get early access to one</h3>
+    <p><label for="hosted-apps-pick">Which app?</label> <select id="hosted-apps-pick" data-hosted-apps-pick>${options}</select></p>
+    <waitlist-form data-hosted-apps-form dn="${esc(offers[0].dn)}" api="${esc(s.api)}" label="Email for early access" button="Join that list"></waitlist-form>
+    <p class="waitlist-meta">One email when that app opens here. Pick another app and join again to follow more than one.</p>
+  </div>
+  <script>(function(){var p=document.querySelector("[data-hosted-apps-pick]"),f=document.querySelector("[data-hosted-apps-form]");if(p&&f)p.addEventListener("change",function(){f.setAttribute("dn",p.value)})})()</script></section>`;
 }
 /** Pure release plan. Never runs a command, resolves a hostname or accepts an app secret. */
 export function deployPlan({ app, namespace, image, peers, port, health }) {

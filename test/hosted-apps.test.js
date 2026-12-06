@@ -27,11 +27,17 @@ test('All fleet entry pages collect separate signups without linking to unlaunch
     await buildMany(pages, dir, { footers: false, images: false });
     for (const key of Object.keys(catalog)) {
       const html = await readFile(join(dir, key + '.whatever', 'index.html'), 'utf8');
+      // The page's own app is its main form; every other app keeps its own list,
+      // reached through the one picker instead of a form each.
+      assert.match(html, new RegExp('<waitlist-form dn="' + key + '\\.whatever"'));
       for (const other of Object.keys(catalog)) {
-        assert.match(html, new RegExp('<waitlist-form dn="' + other + '\\.whatever"'));
-        assert.ok(!html.includes('href="https://' + other + '.whatever.pit.world/">Open'));
+        if (other === key) continue; // the page's own address is its canonical link
+        assert.ok(html.includes('<option value="' + other + '.whatever">'), other);
+        // No link to a hosted address that does not exist yet.
+        assert.ok(!html.includes('href="https://' + other + '.whatever.pit.world'), other);
       }
-      assert.match(html, /Planned service/);
+      assert.equal(html.match(/<waitlist-form/g).length, 2, 'the site form and one app form');
+      assert.match(html, /planned as managed editions/);
     }
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -78,4 +84,27 @@ test('the example includes every registry entry and adding or removing verified 
     await readSpecs(new URL('../examples/whatever-apps.json', import.meta.url)),
     fleetPages('whatever'),
   );
+});
+
+test('the apps are a directory with one signup form, not a form per app', async () => {
+  const { offersHtml, offersFor } = await import('../src/hosted-apps.js');
+  const s = { moshpit: true, name: 'comp.os', api: 'https://moshcoding.com' };
+  const offers = offersFor(s);
+  assert.ok(offers.length > 20);
+  const html = offersHtml(s);
+  // One form, however many apps.
+  assert.equal(html.match(/<waitlist-form/g).length, 1);
+  assert.ok(!html.includes('<details'));
+  // Every app is a row and an option in the picker.
+  assert.equal(html.match(/<li>/g).length, offers.length);
+  assert.equal(html.match(/<option /g).length, offers.length);
+  for (const o of offers) {
+    assert.ok(html.includes(`<option value="${o.dn}">`), o.dn);
+    assert.ok(html.includes(`href="https://${o.primary}"`), o.primary);
+  }
+  // The form starts on the first app's list and the picker moves it.
+  assert.ok(html.includes(`dn="${offers[0].dn}"`));
+  assert.match(html, /setAttribute\("dn",p\.value\)/);
+  assert.ok(html.includes(`${offers.length} apps are planned as managed editions under comp.os`));
+  assert.equal(offersHtml({ moshpit: true, name: 'comp.os', hostedApps: false }), '');
 });
