@@ -139,8 +139,6 @@ export function normalize(spec) {
     schema: spec.schema || null,
     audience: spec.audience || '',
     promoAudience: spec.promoAudience || null,
-    gamesTitle: spec.gamesTitle || `Games on ${spec.title || name}`,
-    gamesTopic: spec.gamesTopic || spec.tagline || `${name} daily trivia`,
     booking: spec.booking && typeof spec.booking === 'object' ? spec.booking : null,
     advisor: spec.advisor && typeof spec.advisor === 'object' ? spec.advisor : null,
     builder: builderConfig(spec.builder, name),
@@ -363,23 +361,10 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   await writeFile(join(out, '404.html'), withAssetVersion(pageHtml(s, { footers: foot, noindex: true, slot }), ver));
   const pages = s.searchLive ? await writeSearch(s, search, out, { footers: foot, slot, ver, images }) : [];
   if (s.newsLive) pages.push(...await writeNews(s, news, out, { footers: foot, ver }));
-  if (s.plugins.has('games')) {
-    const { gamesPageHtml } = await import('./games.js');
-    const dir = join(out, 'games');
-    await mkdir(dir, { recursive: true });
-    await writeFile(join(dir, 'index.html'), gamesPageHtml({
-      title: s.gamesTitle,
-      site: s.host,
-      topic: s.gamesTopic,
-      look: s.look,
-      api: 'https://pit.world',
-      assetBase: '../assets',
-      assetVersion: ver,
-      homeUrl: '../',
-      footer: foot,
-    }));
-    pages.push({ url: `${s.url}games/`, lastmod: s.updated, changefreq: 'daily' });
-  }
+  // Games live on ONE domain, pwamart.com/games (2026-12-06). Sites built with 0.19 served their own
+  // /games/; static hosting has no 301, so that path is now a noindex meta-refresh there, out of the sitemap.
+  await mkdir(join(out, 'games'), { recursive: true });
+  await writeFile(join(out, 'games', 'index.html'), gamesRedirectHtml());
   if (s.advisorLive) pages.push(await writeAdvisor(s, corpus, out, { footers: foot, slot, ver }));
   if (s.builderLive) pages.push(await writeBuilder(s, out, { footers: foot, slot, ver }));
   s.extraUrls = pages.map((p) => p.url);
@@ -577,4 +562,22 @@ export async function buildMany(specs, outRoot, opts = {}) {
 export async function readSpecs(file) {
   const data = JSON.parse(await readFile(file, 'utf8'));
   return Array.isArray(data) ? data : data.sites;
+}
+
+export const GAMES_HOME = 'https://pwamart.com/games';
+
+/** The /games/ stub: every old per-site games URL goes to the one games home. */
+export function gamesRedirectHtml() {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0; url=${GAMES_HOME}">
+<link rel="canonical" href="${GAMES_HOME}">
+<title>Games moved to pwamart.com/games</title>
+</head>
+<body><p>Games moved to <a href="${GAMES_HOME}">pwamart.com/games</a>.</p></body>
+</html>
+`;
 }

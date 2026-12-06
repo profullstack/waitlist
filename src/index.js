@@ -120,23 +120,6 @@ export async function join({ email, dn, ref = null, api = DEFAULT_API, fetchImpl
   }
 }
 
-/** A separate, unchecked opt-in to the daily games list. Pit.world sends a clean confirmation first. */
-export async function subscribeDailyGames({ email, api = 'https://pit.world', fetchImpl = globalThis.fetch }) {
-  const clean = cleanEmail(email);
-  if (!clean) return { ok: false, error: "That doesn't look like an email." };
-  try {
-    const res = await fetchImpl(new URL('/api/subscribe', api).href, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: clean, site: 'games.pit.world' }),
-    });
-    const body = await res.json().catch(() => ({}));
-    return { ...body, ok: Boolean(res.ok && body.ok), status: res.status };
-  } catch {
-    return { ok: false, status: 0, error: 'Could not reach the games email sign-up. Try again.' };
-  }
-}
-
 /** GET the public, email-free counts for a domain. Null when unavailable. */
 export async function stats({ dn, days = 30, api = DEFAULT_API, fetchImpl = globalThis.fetch }) {
   try {
@@ -161,7 +144,6 @@ export class WaitlistForm extends HTMLElementBase {
     reportExposure({ api: this.getAttribute('api') || DEFAULT_API, dn: this.getAttribute('dn') || location.hostname });
     captureRef();
     const id = `wl-${Math.random().toString(36).slice(2, 8)}`;
-    const gamesOptIn = this.hasAttribute('games-optin');
     this.innerHTML = `
       <form class="stack waitlist-form" novalidate>
         <label for="${id}">${esc(this.getAttribute('label') || 'Email')}</label>
@@ -170,7 +152,6 @@ export class WaitlistForm extends HTMLElementBase {
                  placeholder="${esc(this.getAttribute('placeholder') || 'you@example.com')}" aria-describedby="${id}-msg">
           <button type="submit">${esc(this.getAttribute('button') || 'Join the waitlist')}</button>
         </div>
-        ${gamesOptIn ? `<label class="waitlist-games-optin"><input type="checkbox" name="daily-games-optin"> Send me one short daily game by email. Confirm separately, unsubscribe in one click.</label>` : ''}
         <p id="${id}-msg" class="alert" role="status" hidden></p>
       </form>`;
     const form = this.querySelector('form');
@@ -187,7 +168,6 @@ export class WaitlistForm extends HTMLElementBase {
       e.preventDefault();
       const email = cleanEmail(input.value);
       if (!email) return say({ tone: 'danger', text: "That doesn't look like an email." });
-      const dailyGames = Boolean(this.querySelector('[name="daily-games-optin"]')?.checked);
       button.disabled = true;
       say({ tone: 'warning', text: 'Saving…' });
       const res = await join({
@@ -198,12 +178,7 @@ export class WaitlistForm extends HTMLElementBase {
         site: location.origin,
         bump: this.getAttribute('bump'),
       });
-      if (res.ok && dailyGames) {
-        const gameMail = await subscribeDailyGames({ email, api: this.getAttribute('api-games') || 'https://pit.world' });
-        say(gameMail.ok
-          ? { tone: 'success', text: `You're on the waitlist. Confirm the email we sent to get one daily game.` }
-          : { tone: 'warning', text: `You're on the waitlist, but the daily game sign-up did not go through. ${gameMail.error || 'Please try again.'}` });
-      } else say(messageFor(res, email));
+      say(messageFor(res, email));
       button.disabled = false;
       if (res.ok) {
         form.reset();

@@ -30,12 +30,11 @@ import { fetchNews } from './news.js';
 
 const require = createRequire(import.meta.url);
 
-export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'news', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder', 'builds', 'hosted-apps', 'games'];
+export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'news', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder', 'builds', 'hosted-apps'];
 
 /** Resolve a site's `plugins` setting to a Set (default: all of them). */
 export function pluginSet(setting) {
-  // Games ships on every waitlist site. A site can opt out with { games: false }.
-  if (Array.isArray(setting)) return new Set([...setting.filter((p) => PLUGINS.includes(p)), 'games']);
+  if (Array.isArray(setting)) return new Set(setting.filter((p) => PLUGINS.includes(p)));
   const on = new Set(PLUGINS);
   if (setting && typeof setting === 'object') for (const [k, v] of Object.entries(setting)) if (v === false) on.delete(k);
   return on;
@@ -232,7 +231,7 @@ export function baseSlot(s) {
   const slot = { head: [], hero: [], cards: [], sections: [], scripts: [] };
   if (on.has('form')) {
     const aff = on.has('affiliate') && s.affiliate;
-    slot.hero.push(`<waitlist-form dn="${esc(s.dn)}" api="${esc(s.api)}" button="${esc(s.button)}"${on.has('games') ? ' games-optin api-games="https://pit.world"' : ''}${aff ? ` bump="${aff.bumpPlaces}"` : ''}>
+    slot.hero.push(`<waitlist-form dn="${esc(s.dn)}" api="${esc(s.api)}" button="${esc(s.button)}"${aff ? ` bump="${aff.bumpPlaces}"` : ''}>
       <form class="stack" method="post" action="${esc(s.api)}/api/waitlist"><label for="wl-email">Email</label>
       <div class="field-group"><input id="wl-email" name="email" type="email" autocomplete="email" required><button type="submit">${esc(s.button)}</button></div></form>
     </waitlist-form>`);
@@ -244,9 +243,6 @@ export function baseSlot(s) {
   if (on.has('stats')) {
     slot.cards.push(`<section class="card stack" aria-labelledby="count"><h2 id="count">Who's waiting</h2>
       <waitlist-stats dn="${esc(s.dn)}" api="${esc(s.api)}" days="30"></waitlist-stats></section>`);
-  }
-  if (on.has('games')) {
-    slot.cards.push(`<section class="card stack" aria-labelledby="daily-games"><h2 id="daily-games">A quick game for ${esc(s.title)}</h2><p>A short daily round, with a leaderboard for this site.</p><p><a class="pf-games-link" href="games/">Play today's round</a></p></section>`);
   }
   return slot;
 }
@@ -344,10 +340,6 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, search
     await writeFile(join(out, 'feed.xml'), f.rss);
     await writeFile(join(out, 'feed.json'), f.json);
     slot.head.push(`<link rel="alternate" type="application/rss+xml" title="${esc(s.title)}" href="feed.xml">`, `<link rel="alternate" type="application/feed+json" title="${esc(s.title)}" href="feed.json">`);
-  }
-  if (on.has('games')) {
-    await copyFile(join(dirname(new URL(import.meta.url).pathname), 'games-client.js'), join(out, 'assets', 'games.js'));
-    await copyFile(join(dirname(new URL(import.meta.url).pathname), 'games.css'), join(out, 'assets', 'games.css'));
   }
   return { slot, resources: res, search, news };
 }
