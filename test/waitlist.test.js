@@ -264,3 +264,13 @@ test('a page loads one stylesheet, with every sheet inlined in cascade order', a
   // The separate files are still there for anything that links them by name.
   await readFile(join(dir, 'assets', 'profullstack.css'), 'utf8');
 });
+
+test('nothing in the stylesheet reaches past the page edge except a shadow', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../src/waitlist.css', import.meta.url), 'utf8');
+  // A positioned box pushed out by 100vmax widens the page; 0.20.1 shipped one under the nav.
+  assert.ok(!/inset(-inline)?:\s*-100vmax/.test(css), 'no element is placed 100vmax outside its box');
+  assert.ok(!/(left|right|margin-inline|margin-left|margin-right):\s*-100vmax/.test(css));
+  assert.match(css, /\.waitlist-nav \{[^}]*box-shadow: 0 0 0 100vmax/);
+});
+

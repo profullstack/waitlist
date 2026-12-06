@@ -60,9 +60,10 @@
 /* The nav is a solid band in the look's surface colour, edge to edge. With no background
    of its own, a patterned page (geocities stars, matrix rain) ran straight through the site
    name and the link pills. The band is the nav's own box plus a spread shadow, clipped top
-   and bottom, so the markup stays one element inside the container. */
-.waitlist-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .75rem; position: relative; background: var(--pf-color-surface, Canvas); color: var(--pf-color-ink, CanvasText); box-shadow: 0 0 0 100vmax var(--pf-color-surface, Canvas); clip-path: inset(0 -100vmax); }
-.waitlist-nav::after { content: ""; position: absolute; inset-inline: -100vmax; inset-block-end: 0; border-block-end: 2px solid var(--pf-color-border, currentColor); pointer-events: none; }
+   and bottom, so the markup stays one element inside the container. Only the shadow may
+   reach past the page edge: a shadow adds no scrollable width, but a positioned element
+   does (0.20.1 drew the bottom line that way and every page scrolled sideways). */
+.waitlist-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .75rem; background: var(--pf-color-surface, Canvas); color: var(--pf-color-ink, CanvasText); box-shadow: 0 0 0 100vmax var(--pf-color-surface, Canvas); clip-path: inset(0 -100vmax); }
 .waitlist-nav-home { font-weight: 700; text-decoration: none; color: inherit; }
 .waitlist-nav-links { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .waitlist-nav-links a { text-decoration: none; padding: .35rem .8rem; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); color: inherit; font-size: .9rem; }
@@ -103,3 +104,11 @@ site-advisor { display: block; }
 @media (max-width: 42rem) {
   .wl-news-ticker li { grid-template-columns: 1fr; gap: .1rem; }
 }
+
+/* hosted-apps: a directory of the apps planned for this namespace and one signup, not a form per app. */
+.hosted-apps-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.35rem 1.5rem; font-size: 0.92rem; }
+.hosted-apps-list li { padding-block: 0.3rem; border-block-end: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+.hosted-apps-list span { display: block; font-size: 0.9em; color: color-mix(in srgb, currentColor 75%, transparent); }
+.hosted-apps-join { max-width: 34rem; margin-block-start: 1.25rem; }
+.hosted-apps-join h3 { margin: 0; }
+.hosted-apps-join select { max-width: 100%; }
