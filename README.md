@@ -126,8 +126,8 @@ Every page showcases all plugins by default. Pick plugins per site in `sites.jso
 arrays select the listed plugins, and `"plugins": { "<name>": false }` turns one off.
 
 Games are not a waitlist plugin (removed in 0.20). They live on one domain,
-https://pwamart.com/games. Every build writes `games/index.html` as a noindex
-meta-refresh to it, so links to the 0.19 per-site `/games/` pages still land there.
+https://pwamart.com/games. Since 0.20.2 a build writes no `/games/` path at all,
+so the old 0.19 per-site URLs are a plain 404.
 
 | plugin | adds |
 | --- | --- |

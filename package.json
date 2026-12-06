@@ -1,6 +1,6 @@
 {
   "name": "@profullstack/waitlist",
-  "version": "0.20.1",
+  "version": "0.20.2",
   "description": "Email waitlists with niche news, source-cited articles, participation and a static-site builder.",
   "type": "module",
   "license": "MIT",
