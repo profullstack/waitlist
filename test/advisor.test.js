@@ -81,6 +81,12 @@ test('the commands train a small base on the site\'s own dataset and never pass 
     `c0mpute train lora --base ${TRAIN_BASE} --dataset dataset.jsonl --name comp-os-advisor`,
   ]);
   assert.ok(!cmd.train.join(' ').includes('--yes'));
+  // After training: ask the adapter, publish it, and rent a node out.
+  assert.deepEqual(cmd.use, ['c0mpute infernet text chat --adapter adapter "What is comp.os?"']);
+  assert.deepEqual(cmd.publish, ['c0mpute hosting publish adapter --name comp-os-advisor']);
+  assert.match(cmd.fetch[1], /curl -sO https:\/\/gateway\.c0mpute\.com\/s\/SITE_ID\/\$f/);
+  assert.deepEqual(cmd.serve.slice(-2), ['c0mpute node link', 'c0mpute infernet text serve']);
+  assert.match(cmd.hire[0], /--worker YOUR_PEER_ID/);
   assert.match(cmd.ask[0], /curl -s https:\/\/comp\.os\.pit\.world\/advisor\/prompt\.txt/);
 });
 
@@ -121,6 +127,9 @@ test('a built site has the Advisor page, its data files, the nav link and a site
   assert.match(page, /<link rel="canonical" href="https:\/\/comp\.os\.pit\.world\/advisor\/">/);
   assert.match(page, /href="https:\/\/comp\.os\.pit\.world\/advisor\/dataset\.jsonl"/);
   assert.match(page, /c0mpute train lora --base Qwen\/Qwen2\.5-0\.5B-Instruct --dataset dataset\.jsonl --name comp-os-advisor/);
+  assert.match(page, /<h2 id="advisor-sell">Use it, publish it, rent it out<\/h2>/);
+  assert.match(page, /c0mpute hosting publish adapter --name comp-os-advisor/);
+  assert.match(page, /c0mpute infernet text serve/);
   assert.match(page, /<waitlist-form /, 'the waitlist form rides along');
   await access(join(out, 'assets', 'advisor.js'));
   const ctx = JSON.parse(await readFile(join(out, 'advisor', 'context.json'), 'utf8'));
