@@ -7,7 +7,7 @@ import { pluginSet, keywordsFor, runPlugins, baseSlot, affiliateConfig, buildsCo
 import { ADVISOR_PATH, advisorCardHtml, advisorContextJson, advisorCorpus, advisorConfig, advisorDataset, advisorMeta, advisorPageHtml } from './advisor.js';
 import { WEEKLY_PATH, fetchWeekly, weeklyCardHtml, weeklyJson, weeklyLlms, weeklyMeta, weeklyPageHtml } from './weekly.js';
 import { BUILDER_PATH, builderCardHtml, builderConfig, builderMeta, builderPageHtml, builderSchema } from './builder.js';
-import { boardLive, boardUrl, brandJson, navHtml } from './community.js';
+import { boardLive, boardUrl, brandJson, navHtml, socialLive, socialUrl } from './community.js';
 import { EVENTS_PATH, eventsConfig, eventsFeedXml, eventsMeta, eventsPageHtml, LOCAL_TIME_SCRIPT } from './events.js';
 import { boardsUrlFor } from './boards.js';
 import { RSS_PATH, feedList, readLedger, rssMeta, rssPageHtml } from './syndicate.js';
@@ -370,6 +370,8 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   // community: the name's own board, linked once it answers over HTTPS; brand.json for its look.
   if (s.plugins.has('community')) {
     s.community = (await boardLive(boardUrl(s), { fetchImpl })) ? boardUrl(s) : null;
+    // The name's newsgroups (social.<name>.pit.world), linked the same way: only once they answer.
+    s.social = (await socialLive(socialUrl(s), { fetchImpl })) ? socialUrl(s) : null;
     await writeFile(join(out, 'brand.json'), JSON.stringify(await brandJson(s), null, 2) + '\n');
   }
   // Assets are cached by browsers and gateways (max-age 1 h), so a page must name the
