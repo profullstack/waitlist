@@ -23,9 +23,21 @@ import { esc, headTags } from './seo.js';
 export const EVENTS_PATH = 'events/';
 export const PAIRUX = 'https://pairux.com';
 export const DEFAULT_CHANNEL = 'moshcoding';
+/**
+ * Other places our events live, listed under the schedule. Override per site with
+ * "events": { "elsewhere": [{ "label": "...", "url": "https://...", "about": "..." }] }, or [] for none.
+ */
+export const ELSEWHERE = [
+  { label: 'Profullstack on Luma', url: 'https://luma.com/profullstack', about: 'Meetups and launch events.' },
+  { label: 'Merge & Launch on Luma', url: 'https://luma.com/mergenlaunch', about: 'Demo nights for things people shipped.' },
+  { label: 'Book a call', url: 'https://outreachgraph.com/calendar/chovy', about: 'A one-to-one call about building it.' },
+  { label: 'holi.days', url: 'https://holi.days.pit.world/', about: 'Advent calendars for every holiday.' },
+];
+
 export const NICHEDB_UPCOMING = 'https://nichedb.dev/api/v1/items/upcoming';
 
 const UA = '@profullstack/waitlist (+https://github.com/profullstack/waitlist)';
+function safeUrl(v) { try { const u = new URL(String(v)); return /^https?:$/.test(u.protocol) ? u.href : null; } catch { return null; } }
 const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 /** NicheDB collections that hold dated, upcoming items, by a label in the name. */
@@ -48,7 +60,10 @@ export function eventsConfig(raw, name) {
   let collection = collectionFor(name);
   if (r.collection === false) collection = null;
   else if (/^[a-z0-9-]{1,40}$/.test(String(r.collection || ''))) collection = String(r.collection);
-  return { channel, collection, days: Math.max(1, Math.min(90, Number(r.days) || 30)) };
+  const elsewhere = Array.isArray(r.elsewhere)
+    ? r.elsewhere.map((e) => ({ label: clip(e?.label, 60), url: safeUrl(e?.url), about: clip(e?.about, 120) })).filter((e) => e.label && e.url)
+    : ELSEWHERE;
+  return { channel, collection, days: Math.max(1, Math.min(90, Number(r.days) || 30)), elsewhere };
 }
 
 export const channelUrl = (channel) => `${PAIRUX}/@${channel}`;
@@ -120,7 +135,6 @@ export function nextStart(ev, now = Date.now()) {
   return new Date(next).toISOString();
 }
 
-const safeUrl = (v) => { try { const u = new URL(String(v)); return /^https?:$/.test(u.protocol) ? u.href : null; } catch { return null; } };
 
 /**
  * How exactly an item's date is known: 'time', 'day' or 'month'. null when the
@@ -189,7 +203,7 @@ export async function fetchEvents(s, { fetchImpl = globalThis.fetch, cacheDir = 
   }
   return {
     channel: cfg.channel, channelUrl: channelUrl(cfg.channel), calendarUrl: calendarUrl(cfg.channel), webcalUrl: webcalUrl(cfg.channel),
-    collection: cfg.collection, streams, upcoming, fetchedAt: cal.fetchedAt,
+    collection: cfg.collection, elsewhere: cfg.elsewhere || [], rssUrl: `${PAIRUX}/c/${cfg.channel}/rss.xml`, streams, upcoming, fetchedAt: cal.fetchedAt,
   };
 }
 
@@ -276,6 +290,7 @@ export function eventsPageHtml(s, events, { chrome, rebase }) {
     </section>
   </div>
   ${upcoming}
+  ${(events.elsewhere || []).length ? `<section class="stack wl-events-section" aria-labelledby="events-elsewhere"><h2 id="events-elsewhere">More events</h2><ul class="wl-events" role="list">${events.elsewhere.map((e) => `<li><p class="wl-event-title"><a href="${esc(e.url)}" rel="noopener">${esc(e.label)}</a></p>${e.about ? `<p class="muted">${esc(e.about)}</p>` : ''}</li>`).join('')}</ul></section>` : ''}
   <p class="muted">Feeds: <a href="${EVENTS_PATH}feed.xml">events RSS</a>${s.rssLive ? ` · <a href="rss/">every ${esc(s.title)} feed</a>` : ''}</p>`;
   return { html: rebase(chrome({ head: `${headTags(ps)}\n${structuredData(s, events)}\n<link rel="alternate" type="application/rss+xml" title="${esc(s.title)} events" href="${esc(m.url)}feed.xml">\n<link rel="alternate" type="text/calendar" title="${esc(handle)} on PairUX" href="${esc(events.calendarUrl)}">`, body, spec: ps }), '../'), meta: m };
 }
