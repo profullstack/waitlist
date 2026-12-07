@@ -4,6 +4,7 @@
  */
 import { mkdir, writeFile, copyFile, readFile, readdir } from 'node:fs/promises';
 import { pluginSet, keywordsFor, runPlugins, baseSlot, affiliateConfig, buildsConfig } from './plugins.js';
+import { topicsConfig } from './topics.js';
 import { ADVISOR_PATH, advisorCardHtml, advisorContextJson, advisorCorpus, advisorConfig, advisorDataset, advisorMeta, advisorPageHtml } from './advisor.js';
 import { WEEKLY_PATH, fetchWeekly, weeklyCardHtml, weeklyJson, weeklyLlms, weeklyMeta, weeklyPageHtml } from './weekly.js';
 import { BUILDER_PATH, builderCardHtml, builderConfig, builderMeta, builderPageHtml, builderSchema } from './builder.js';
@@ -168,6 +169,8 @@ export function normalize(spec) {
     rssampTopic: String(newsSpec.rssampTopic || '').trim().slice(0, 31),
     articleMaxAgeHours: Math.max(1, Math.min(168, Number(newsSpec.articleMaxAgeHours) || 24)),
   };
+  s.topicsConfig = topicsConfig(spec.topics);
+  if (!s.topicsConfig.enabled) s.plugins.delete('topics');
   s.pwa = spec.pwa !== false;
   s.faq = Array.isArray(spec.faq) && spec.faq.length ? spec.faq.map((f) => ({ q: f.q ?? f.question, a: f.a ?? f.answer })) : d.faq;
   return s;

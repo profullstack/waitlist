@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { esc } from './seo.js';
+import { topicsHtml } from './topics.js';
 
 const UA = '@profullstack/waitlist (+https://github.com/profullstack/waitlist)';
 const HOUR = 60 * 60 * 1000;
@@ -75,6 +76,7 @@ function normalizeSource(item, kind, index, now = Date.now()) {
     ),
     publishedAt,
     sourceType: kind === 'rssamp' ? 'RSS Amplifier' : 'NicheDB',
+    ...(item?._topic ? { matchTopic: plain(item._topic, 60) } : {}),
   };
 }
 
@@ -150,7 +152,8 @@ export async function fetchNewsSources(site, {
   maxAgeMs = 20 * HOUR,
   now = Date.now(),
   nichedbEndpoint = 'https://nichedb.dev/api/v1/search',
-  rssampBase = 'https://rssamplifier.com/topics',
+  rssampBase = 'https://rssamp.com/topics',
+  extraItems = [],
 } = {}) {
   const topic = newsTopicFor(site);
   if (!topic) return { topic, fetchedAt: new Date(now).toISOString(), items: [] };
@@ -170,11 +173,14 @@ export async function fetchNewsSources(site, {
   const raw = [
     ...(ndbBody?.items || []).map((x) => ({ item: x, kind: 'nichedb' })),
     ...(rssBody?.items || []).map((x) => ({ item: x, kind: 'rssamp' })),
+    // Keyword topic feeds (rssamp.com/topics/<keyword>), fetched once by the topics plugin.
+    ...(Array.isArray(extraItems) ? extraItems : []).map((x) => ({ item: x, kind: 'rssamp' })),
   ];
   const seen = new Set();
   const items = raw
     .map(({ item, kind }, i) => normalizeSource(item, kind, i, now))
-    .filter((x) => x && isAboutTopic(x, topic))
+    .filter((x) => x && isAboutTopic(x, x.matchTopic || topic))
+    .map(({ matchTopic, ...x }) => x)
     .filter((x) => x && !seen.has(x.url) && seen.add(x.url))
     .sort((a, b) => Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0))
     .slice(0, 30)
@@ -343,10 +349,11 @@ export async function fetchNews(site, {
   generationGapMs = 1500,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   generateStory = generateNewsStory,
+  extraItems = [],
 } = {}) {
   const configuredAge = Number(site.newsConfig?.articleMaxAgeHours);
   if (Number.isFinite(configuredAge) && configuredAge > 0) articleMaxAgeMs = Math.min(168, configuredAge) * HOUR;
-  const fetched = await fetchNewsSources(site, { fetchImpl, cacheDir, maxAgeMs: sourceMaxAgeMs, now });
+  const fetched = await fetchNewsSources(site, { fetchImpl, cacheDir, maxAgeMs: sourceMaxAgeMs, now, extraItems });
   const sources = fetched.items || [];
   const topic = fetched.topic || newsTopicFor(site);
   if (!sources.length) return { topic, fetchedAt: fetched.fetchedAt, article: null, articles: [], sources: [], mostRead: [] };
@@ -445,6 +452,7 @@ export function newsIndexBody(site, news) {
     return `<header class="waitlist-hero stack"><p class="waitlist-kicker"><span class="badge">${esc(news.topic)} desk</span></p><h1>${esc(site.title)} news</h1><p>Source-backed coverage for ${esc(news.topic)} will appear when this desk has fresh items.</p></header>
       ${newsTickerHtml(news)}
       <div class="grid" data-columns="2"><section class="card stack" aria-labelledby="most-read"><h2 id="most-read">Most read this week</h2>${mostRead}</section><section class="card stack" aria-labelledby="related-stories"><h2 id="related-stories">Related stories</h2><p class="muted">Related coverage will appear as this desk adds fresh reports.</p></section></div>
+      ${topicsHtml(site, news.backfill, { id: 'news-small-web' })}
       ${newsNewsletterHtml(site)}
       <section class="stack" aria-labelledby="all-stories"><h2 id="all-stories">Recent briefings</h2>${briefings}</section>`;
   }
@@ -458,6 +466,7 @@ export function newsIndexBody(site, news) {
     ${newsTickerHtml(news)}
     <article class="wl-news-feature card stack" data-pit-result data-pit-tools="vote share" data-url="${esc(article.url)}" data-title="${esc(article.title)}" data-host="${esc(site.host)}" data-q="${esc(news.topic)}" data-tab="news"><p class="waitlist-kicker"><span class="badge">Featured briefing</span> ${esc(dateLabel(article.createdAt))}</p><h2><a href="${esc(article.url)}">${esc(article.title)}</a></h2><p class="waitlist-tagline">${esc(article.dek)}</p>${tagsHtml(article.tags)}<a class="button" href="${esc(article.url)}">Read the article</a></article>
     <div class="grid" data-columns="2"><section class="card stack" aria-labelledby="most-read"><h2 id="most-read">Most read this week</h2>${mostRead}</section><section class="card stack" aria-labelledby="related-stories"><h2 id="related-stories">Related stories</h2>${related || '<p class="muted">More related coverage is coming with the next source update.</p>'}</section></div>
+    ${topicsHtml(site, news.backfill, { id: 'news-small-web' })}
     ${newsNewsletterHtml(site)}
     <section class="stack" aria-labelledby="all-stories"><h2 id="all-stories">Recent briefings</h2><ol>${news.articles.map((item) => `<li><a href="${esc(item.url)}">${esc(item.title)}</a> <small>${esc(dateLabel(item.createdAt))}</small></li>`).join('')}</ol></section>`;
 }

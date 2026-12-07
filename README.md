@@ -120,7 +120,7 @@ The page reports one exposure a day; a signup is the conversion. Both go through
 waitlist API, which holds the CrawlProof token. Stop the experiment with a winner in
 CrawlProof and every page switches to it. Turn it off per site with `"ab": false`.
 
-## Plugins (0.4; buyaday 0.6; book + promo 0.7; affiliate 0.9; paid referral terms 0.13; advisor 0.14; builder 0.15; builds 0.17; news 0.18; weekly 0.21; events + boards + rss 0.22)
+## Plugins (0.4; buyaday 0.6; book + promo 0.7; affiliate 0.9; paid referral terms 0.13; advisor 0.14; builder 0.15; builds 0.17; news 0.18; weekly 0.21; events + boards + rss 0.22; topics 0.24)
 
 Every page showcases all plugins by default. Pick plugins per site in `sites.json`;
 arrays select the listed plugins, and `"plugins": { "<name>": false }` turns one off.
@@ -137,6 +137,7 @@ so the old 0.19 per-site URLs are a plain 404.
 | `faq` | visible questions and answers (the FAQPage JSON-LD stays) |
 | `search` | every pit.world search tab (All, News, Videos, Live, Images, Music, Podcasts, Blogs, Social, Books, Scholar, Shopping, Places, MCPs) rendered at build time as static pages in the site's look: `/search/`, `/search/<tab>/`, plus `recent/` and `trending/` sorts. Each page has its own title, description, canonical, og.png, JSON-LD (CollectionPage + ItemList + BreadcrumbList) and is listed in `sitemap.xml`, `llms.txt` and `search.json`. Empty tabs get no page. Query: `searchQuery` per site, else three strong keywords |
 | `resources` | useful reading from our own search: `pit.world/api/search?q=<keywords>` at build time, cached in `--cache` (default `.waitlist-cache`), shown with summaries, saved as `resources.json` |
+| `topics` | **From the small web**: recent independent blog posts and podcast episodes on the name's subject from [RSSAmp topics](https://rssamp.com/topics) (`rssamp.com/topics/<keyword>.json` and `/<keyword>/podcasts.json`), on the home page and the news desk, linking back to the topic page and its RSS. The keyword comes from `searchQuery`: the whole phrase first, then adjacent word pairs, then single words (rarest first, words used by over 3,000 feeds skipped) until there are 20 posts, at most 3 topics. Posts that mention the topic come first, at most two per feed; broken and non-English titles are dropped. The same posts join the news desk's source pool, judged against their own topic word. Pin keywords with `"topics": {"slugs": ["git"], "limit": 8}`; `"topics": false` turns it off. Cached 20 hours as `topics-v1-<hash>.json`; writes `topics.json` |
 | `news` | a niche news desk built from keyless NicheDB news search and RSSAmp topic feeds. Each build writes a cited article under `/news/<slug>/`, a desk index, RSS and JSON Feeds, a source ticker, related stories, tags, a separate double-opt-in newsletter list, article comments and pit.world vote/share controls. Articles stay in the local build cache for 14 days. NicheDB/RSSAmp inputs cache for 20 hours; model output is reused for 24 hours by default. |
 | `board` | WWWThreads-style posts and replies, plus a compact thread on every resource and FAQ answer ([@profullstack/comments](https://www.npmjs.com/package/@profullstack/comments)); reading is open, posting needs **Sign in with CoinPay**; RSS of the posts |
 | `share` | a Share button on the board, also behind CoinPay sign-in |

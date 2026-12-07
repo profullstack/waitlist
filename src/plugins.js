@@ -18,6 +18,9 @@
  *   builds  "Build this site": the community builds of this name (anyone may publish
  *          one on c0mpute under their own account), previews, member votes and the
  *          contributor commands (`"builds": {"enabled": true}`, see buildsConfig).
+ *   topics  "From the small web": recent blog posts and podcast episodes on the name's
+ *          subject from rssamp.com/topics/<keyword> (src/topics.js); also fills the news
+ *          desk's source pool. `"topics": {"slugs": ["humor"]}` pins the keywords.
  *   weekly  "Top this week": a Weekly page (weekly/, weekly/<ISO week>/, weekly.json) ranking
  *          what people built and shared in public for the name that week (src/weekly.js).
  */
@@ -29,11 +32,12 @@ import { offersHtml } from './hosted-apps.js';
 import { esc } from './seo.js';
 import { fetchSearch, searchCardHtml } from './search.js';
 import { fetchNews } from './news.js';
+import { fetchTopics, topicsHtml } from './topics.js';
 import { eventFeedItems, eventsCardHtml, fetchEvents } from './events.js';
 
 const require = createRequire(import.meta.url);
 
-export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'news', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder', 'builds', 'weekly', 'hosted-apps', 'events', 'boards', 'rss'];
+export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'topics', 'news', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder', 'builds', 'weekly', 'hosted-apps', 'events', 'boards', 'rss'];
 
 /** Resolve a site's `plugins` setting to a Set (default: all of them). */
 export function pluginSet(setting) {
@@ -275,13 +279,25 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, search
     // pit.world's own tools under each resource: vote, Summarize, Listen (https://pit.world/widgets.js).
     if (res.results.length) slot.scripts.push('<script type="module" src="https://pit.world/widgets.js"></script>');
   }
+  let topics = null;
+  if (on.has('topics')) {
+    topics = await fetchTopics(s, { ...(fetchImpl ? { fetchImpl } : {}), cacheDir, ...(maxAgeMs ? { maxAgeMs } : {}) });
+    const html = topicsHtml(s, topics);
+    if (html) {
+      slot.sections.push(html);
+      const { raw, ...rest } = topics;
+      await writeFile(join(out, 'topics.json'), `${JSON.stringify(rest, null, 2)}\n`);
+    }
+  }
   if (on.has('news')) {
     news = await fetchNews(s, {
       fetchImpl,
       cacheDir,
       ...(maxAgeMs ? { sourceMaxAgeMs: maxAgeMs } : {}),
+      extraItems: topics?.raw || [],
       ...newsOpts,
     });
+    if (topics?.items?.length) news.backfill = { topics: topics.topics, items: topics.items, podcasts: topics.podcasts, fetchedAt: topics.fetchedAt };
     news.live = true;
     s.newsLive = true;
     slot.sections.push(newsCardHtml(s, news));
