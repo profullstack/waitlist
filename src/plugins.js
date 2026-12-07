@@ -29,10 +29,11 @@ import { offersHtml } from './hosted-apps.js';
 import { esc } from './seo.js';
 import { fetchSearch, searchCardHtml } from './search.js';
 import { fetchNews } from './news.js';
+import { eventFeedItems, eventsCardHtml, fetchEvents } from './events.js';
 
 const require = createRequire(import.meta.url);
 
-export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'news', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder', 'builds', 'weekly', 'hosted-apps'];
+export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'news', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder', 'builds', 'weekly', 'hosted-apps', 'events', 'boards', 'rss'];
 
 /** Resolve a site's `plugins` setting to a Set (default: all of them). */
 export function pluginSet(setting) {
@@ -215,12 +216,13 @@ export function newsCardHtml(s, news) {
   return `<section class="wl-news-card card stack" aria-labelledby="news-desk"><p class="waitlist-kicker"><span class="badge">${esc(news.topic)} desk</span> Source-backed coverage</p><h2 id="news-desk"><a href="${esc(url)}">${esc(article.title)}</a></h2><p>${esc(article.dek)}</p><ul class="wl-news-tags" aria-label="Topics" role="list">${(article.tags || []).map((tag) => `<li><span class="badge">${esc(tag)}</span></li>`).join('')}</ul><p class="muted">${article.sources?.length || 0} citations · updated ${esc(news.fetchedAt?.slice(0, 10) || 'recently')}</p><a class="button" href="${esc(url)}">Read the latest</a></section>`;
 }
 
-/** RSS 2.0 + JSON Feed for syndication: the page itself, then its resources. */
-export function feeds(s, res, news = null) {
+/** RSS 2.0 + JSON Feed for syndication: the page itself, its resources, its news and what is scheduled. */
+export function feeds(s, res, news = null, events = null) {
   const items = [
     { id: s.url, url: s.url, title: `${s.title}: ${s.tagline}`, summary: s.summary || s.tagline, date: `${s.updated}T00:00:00Z` },
     ...(res?.results || []).map((r) => ({ id: r.url, url: r.url, title: r.title, summary: r.summary, date: res.fetchedAt })),
     ...(news?.articles || []).map((article) => ({ id: article.url, url: article.url, title: article.title, summary: article.dek, date: article.createdAt })),
+    ...eventFeedItems(s, events),
   ];
   const rss = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${esc(s.title)}</title><link>${esc(s.url)}</link><atom:link href="${esc(s.url)}feed.xml" rel="self" type="application/rss+xml"/><description>${esc(s.tagline)}</description>${items.map((i) => `<item><title>${esc(i.title)}</title><link>${esc(i.url)}</link><guid>${esc(i.id)}</guid><pubDate>${new Date(i.date).toUTCString()}</pubDate><description>${esc(i.summary)}</description></item>`).join('')}</channel></rss>\n`;
   const json = JSON.stringify({ version: 'https://jsonfeed.org/version/1.1', title: s.title, home_page_url: s.url, feed_url: `${s.url}feed.json`, description: s.tagline, items: items.map((i) => ({ id: i.id, url: i.url, title: i.title, summary: i.summary, date_published: new Date(i.date).toISOString() })) }, null, 2) + '\n';
@@ -257,6 +259,7 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, search
   let res = null;
   let search = null;
   let news = null;
+  let events = null;
   if (on.has('search')) {
     search = await fetchSearch(s, { ...(fetchImpl ? { fetchImpl } : {}), cacheDir, ...(maxAgeMs ? { maxAgeMs } : {}), ...searchOpts });
     slot.cards.push(searchCardHtml(s, search));
@@ -337,13 +340,19 @@ export async function runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, search
     slot.scripts.push('<script type="module" src="assets/book.js"></script>');
   }
   if (on.has('promo')) slot.sections.push(promoHtml(await fetchPromo(s)));
+  if (on.has('events')) {
+    // What is scheduled on the site's PairUX channel (and its NicheDB collection, when one fits).
+    events = await fetchEvents(s, { ...(fetchImpl ? { fetchImpl } : {}), cacheDir, ...(maxAgeMs ? { maxAgeMs } : {}) });
+    const card = eventsCardHtml(s, events);
+    if (card) slot.cards.push(card);
+  }
   if (on.has('feed')) {
-    const f = feeds(s, res, news);
+    const f = feeds(s, res, news, events);
     await writeFile(join(out, 'feed.xml'), f.rss);
     await writeFile(join(out, 'feed.json'), f.json);
     slot.head.push(`<link rel="alternate" type="application/rss+xml" title="${esc(s.title)}" href="feed.xml">`, `<link rel="alternate" type="application/feed+json" title="${esc(s.title)}" href="feed.json">`);
   }
-  return { slot, resources: res, search, news };
+  return { slot, resources: res, search, news, events };
 }
 
 // --- book: the Profullstack pitch + our booking widget ------------------------

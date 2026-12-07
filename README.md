@@ -120,7 +120,7 @@ The page reports one exposure a day; a signup is the conversion. Both go through
 waitlist API, which holds the CrawlProof token. Stop the experiment with a winner in
 CrawlProof and every page switches to it. Turn it off per site with `"ab": false`.
 
-## Plugins (0.4; buyaday 0.6; book + promo 0.7; affiliate 0.9; paid referral terms 0.13; advisor 0.14; builder 0.15; builds 0.17; news 0.18; weekly 0.21)
+## Plugins (0.4; buyaday 0.6; book + promo 0.7; affiliate 0.9; paid referral terms 0.13; advisor 0.14; builder 0.15; builds 0.17; news 0.18; weekly 0.21; events + boards + rss 0.22)
 
 Every page showcases all plugins by default. Pick plugins per site in `sites.json`;
 arrays select the listed plugins, and `"plugins": { "<name>": false }` turns one off.
@@ -151,6 +151,49 @@ so the old 0.19 per-site URLs are a plain 404.
 | (search, resources, news) | Every search item, resource and generated article carries pit.world's result tools from `https://pit.world/widgets.js`: vote, Summarize, Listen and Share. They work without an account; on a pit.world host, "Sign in with CoinPay" (OAuth 2.1 + PKCE through pit.world) raises the limits. From a terminal the same account is `pit login` |
 | `affiliate` | Referrals (0.9). Every signup gets a personal link `https://<site>/?ref=<code>`, shown right after joining by `<pf-referral-share>` ("You are #X of Y, N people referred.", copy button, plain X/Bluesky/LinkedIn/email links) and in the confirmation email with a signed status page. A visitor who arrives with `?ref=` keeps a 30-day first-party, first-touch cookie `wl_ref`; their signup credits the referrer once they confirm. Each confirmed referral moves the referrer up `bumpPlaces`. A "Move up the list" section bakes `<pf-referral-leaderboard>` (handles or masked emails only). With `buyaday` on, a door sold to a referred visitor credits the referrer too (holi.days `ref=<code>.<site>`), and since 0.13 the page states the paid terms: the referrer earns `commissionPct` of what that visitor pays and the visitor gets `discountPct` off. See below |
 | `builds` | Community builds (0.17). A "Build this site" section: one paragraph saying the community is building this name, the current builds baked into the page as `<pf-builds>` (title, author, summary, votes, a Preview link that opens the contributor's own c0mpute site in a new tab, Vote and Report), and the commands a contributor runs. Confirmed waitlist members vote; the owner approves builds and picks the winner. Nothing a contributor publishes is copied into or framed on the page. See below |
+| `events` | An **Events** page (`events/`) and a **Live** link in the header (0.22). Live streams and meetings run on [PairUX](https://pairux.com); the page lists what the site's channel has scheduled, read at build time from the channel's public calendar (`/c/<handle>/calendar.ics`), with add-to-calendar links, `Event` JSON-LD and `events/feed.xml`. A site whose name fits a NicheDB collection (`sci.space`, `rec.games`, `rec.music`) also lists that collection's upcoming dates. See [Events](#events-boards-and-feeds-022). |
+| `boards` | A **Boards** link in the header (0.22) to the name's feature board on [hoshin.lean](https://hoshin.lean.pit.world): anyone can open it and reply on a card to ask for a feature, no account needed. `waitlist boards sites.json` makes one board per site. |
+| `rss` | A **RSS** page (`rss/`) listing every feed the build has (the niche feed, news, events, the community board, the discussion), each with its address to copy (0.22). `waitlist submit-feeds sites.json` publishes them to [RSSAmp](https://rssamp.com). |
+
+### Events, boards and feeds (0.22)
+
+Three plugins, on by default, that give the people waiting somewhere to go: a schedule to
+follow, a board to ask on, and feeds to subscribe to.
+
+```json
+{
+  "name": "sci.space",
+  "events": { "channel": "moshcoding", "collection": "space", "days": 30 },
+  "boards": { "url": "https://hoshin.lean.pit.world/b/<id>?t=hv_..." }
+}
+```
+
+- **`events.channel`** is the PairUX channel handle whose public events the page lists and
+  the header's Live link opens (`https://pairux.com/@<handle>`). Default `moshcoding`.
+  Schedule a public event on that channel and it is on every site's Events page at the next
+  build. With nothing scheduled the page still says where streams happen and how to follow
+  them, so it is always written.
+- **`events.collection`** is a [NicheDB](https://nichedb.dev) collection of dated items.
+  It is picked from the name when a whole label fits (`space`, `games`, `music`, `tv`),
+  never guessed from keywords: NicheDB's upcoming list filters by collection, not by words,
+  so an unrelated site gets none. `false` turns it off. Items whose date is only known to
+  the year are left out, and a month-only date is shown as a month.
+- **`boards.url`** is a hoshin.lean read link. A read link lets anyone open the board and
+  reply on any card, which is how requests come in; the edit link is never put on a page.
+  Without one the header links to hoshin.lean itself.
+
+```sh
+HOSHIN_KEY=hk_... waitlist boards sites.json     # one board per site that has none; writes boards.url back
+RSSAMP_EMAIL=you@example.com waitlist submit-feeds sites.json --cache .waitlist-cache
+```
+
+`waitlist boards` seeds each new board with a "Feature requests: reply here" card and the
+site's own `points`. `waitlist submit-feeds` runs after publishing: it checks each feed
+answers, sends the ones RSSAmp does not hold yet (one list request, so one notice), and
+keeps a ledger (`rssamp.json` in the cache dir). A feed RSSAmp queued is looked up in the
+directory on the next run instead of being sent again, and the next build links each
+listed feed's RSSAmp page from `rss/`. RSSAmp asks who is submitting: set `RSSAMP_API_KEY`
+or an address (`RSSAMP_EMAIL` / `--email`); with neither, nothing is sent.
 
 ### Niche news (`news`, 0.18)
 

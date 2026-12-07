@@ -1,6 +1,6 @@
 {
   "name": "@profullstack/waitlist",
-  "version": "0.21.1",
+  "version": "0.22.0",
   "description": "Email waitlists with niche news, source-cited articles, participation and a static-site builder.",
   "type": "module",
   "license": "MIT",
@@ -31,7 +31,10 @@
     "./seo": "./src/seo.js",
     "./waitlist.css": "./src/waitlist.css",
     "./package.json": "./package.json",
-    "./book": "./src/book.js"
+    "./book": "./src/book.js",
+    "./events": "./src/events.js",
+    "./boards": "./src/boards.js",
+    "./syndicate": "./src/syndicate.js"
   },
   "bin": {
     "waitlist": "bin/waitlist.js"
@@ -57,6 +60,7 @@
     "@profullstack/css": "^0.6.0",
     "@profullstack/footer": "^0.7.3",
     "@profullstack/marketing-widgets": "^0.4.0",
+    "@profullstack/submit-feed": "^0.1.3",
     "@resvg/resvg-js": "^2.6.2"
   },
   "devDependencies": {

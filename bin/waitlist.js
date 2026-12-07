@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { buildSite, buildMany, readSpecs, normalize } from '../src/build.js';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { ensureBoards } from '../src/boards.js';
+import { submitFeeds } from '../src/syndicate.js';
 import { deployPlan, fleetPages, verifyFleet } from '../src/hosted-apps.js';
 import { pingIndexNow } from '../src/seo.js';
 
@@ -13,6 +15,10 @@ usage:
   waitlist fleet-check <coinpay logos.ts>           compare the catalog with CoinPay FLEET_SITES
   waitlist apps-plan <release.json>                  print c0mpute argv without deploying
   waitlist indexnow <sites.json>                    ping IndexNow for every site (after publishing)
+  waitlist submit-feeds <sites.json> [--email a@b]  list every live feed on rssamp.com (after publishing);
+                                                    needs RSSAMP_API_KEY or an address (--email / RSSAMP_EMAIL)
+  waitlist boards <sites.json>                      make a hoshin.lean feature board for each site without one
+                                                    (HOSHIN_KEY=hk_...; writes boards.url back into the file)
 
 flags:
   --api <url>          waitlist API (default https://moshcoding.com)
@@ -69,6 +75,22 @@ if (cmd === 'fleet-pages' && pos[0]) {
 } else if (cmd === 'indexnow' && pos[0]) {
   const sites = (await readSpecs(pos[0])).map(normalize);
   for (const r of await pingIndexNow(sites)) console.log(`${r.host}\t${r.status}${r.error ? `\t${r.error}` : ''}`);
+} else if (cmd === 'submit-feeds' && pos[0]) {
+  const sites = (await readSpecs(pos[0])).map(normalize);
+  const r = await submitFeeds(sites, { cacheDir: opts.cacheDir, ...(flags.email ? { email: flags.email } : {}) });
+  console.log(`sent ${r.sent}: ${r.accepted} listed, ${r.rejected} refused, ${r.queued} queued; ${r.skipped} already settled, ${r.dead} not answering yet${r.error ? `; stopped: ${r.error}` : ''}`);
+  if (r.error && !r.sent) process.exitCode = 1;
+} else if (cmd === 'boards' && pos[0]) {
+  const data = JSON.parse(await readFile(pos[0], 'utf8'));
+  const specs = Array.isArray(data) ? data : data.sites;
+  let made = [];
+  try {
+    ({ made } = await ensureBoards(specs, { key: process.env.HOSHIN_KEY, log: (line) => console.log(line) }));
+  } finally {
+    // Boards already made keep their links even when a later one fails.
+    await writeFile(pos[0], JSON.stringify(data, null, 2) + '\n');
+  }
+  console.log(`made ${made.length} boards; ${specs.length - made.length} sites already had one`);
 } else {
   console.log(HELP);
   process.exit(cmd && cmd !== 'help' && cmd !== '--help' ? 1 : 0);

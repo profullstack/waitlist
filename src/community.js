@@ -74,15 +74,22 @@ export async function boardLive(url, { fetchImpl = globalThis.fetch, timeoutMs =
   }
 }
 
-/** The header bar: the site's name, its search, and the Community link when the board is live. */
+/**
+ * The header bar: the site's name, then its pages (News, Search, Events, Advisor, Build, RSS)
+ * and the ways out (Live on PairUX, Boards on hoshin.lean, Community when the board is live).
+ */
 export function navHtml(s, { community = null, esc }) {
   const prefix = s.pagePrefix || '';
   const links = [
     s.newsLive ? `<a href="${esc(`${prefix}news/`)}">News</a>` : '',
     s.searchLive ? `<a href="${esc(`${prefix}search/`)}">Search</a>` : '',
+    s.eventsLive ? `<a href="${esc(`${prefix}events/`)}">Events</a>` : '',
+    s.liveUrl ? `<a href="${esc(s.liveUrl)}" rel="noopener" title="Live streams and meetings on PairUX">Live</a>` : '',
+    s.boardsLive ? `<a href="${esc(s.boardsUrl)}" rel="noopener" title="Request a feature on the board">Boards</a>` : '',
     s.advisorLive ? `<a href="${esc(`${prefix}advisor/`)}">Advisor</a>` : '',
     s.builderLive ? `<a href="${esc(`${prefix}builder/`)}">Build</a>` : '',
     s.weeklyLive ? `<a href="${esc(`${prefix}weekly/`)}">Weekly</a>` : '',
+    s.rssLive ? `<a href="${esc(`${prefix}rss/`)}">RSS</a>` : '',
     community ? `<a class="waitlist-community" href="${esc(community)}" rel="noopener">Community</a>` : '',
   ].filter(Boolean);
   if (!links.length) return '';
