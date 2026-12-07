@@ -122,3 +122,16 @@ site-advisor { display: block; }
 .hosted-apps-join { max-width: 34rem; margin-block-start: 1.25rem; }
 .hosted-apps-join h3 { margin: 0; }
 .hosted-apps-join select { max-width: 100%; }
+
+/* events plugin: the schedule on events/ (src/events.js). */
+.wl-events { list-style: none; margin: 0; padding: 0; }
+.wl-events li { padding-block: 0.6rem; border-block-end: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+.wl-events li:last-child { border-block-end: 0; }
+.wl-events p { margin: 0; }
+.wl-event-when { font-size: 0.85em; color: color-mix(in srgb, currentColor 75%, transparent); }
+.wl-event-title { font-weight: 700; overflow-wrap: anywhere; }
+.wl-events-section { margin-block-start: 2rem; }
+
+/* rss plugin: the feed list on rss/ (src/syndicate.js). */
+.wl-feed-url { inline-size: 100%; min-inline-size: 0; font-family: ui-monospace, monospace; font-size: 0.85em; }
+.wl-feed-note { margin-block-start: 1.5rem; }

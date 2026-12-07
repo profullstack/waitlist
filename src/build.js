@@ -8,6 +8,9 @@ import { ADVISOR_PATH, advisorCardHtml, advisorContextJson, advisorCorpus, advis
 import { WEEKLY_PATH, fetchWeekly, weeklyCardHtml, weeklyJson, weeklyLlms, weeklyMeta, weeklyPageHtml } from './weekly.js';
 import { BUILDER_PATH, builderCardHtml, builderConfig, builderMeta, builderPageHtml, builderSchema } from './builder.js';
 import { boardLive, boardUrl, brandJson, navHtml } from './community.js';
+import { EVENTS_PATH, eventsConfig, eventsFeedXml, eventsMeta, eventsPageHtml, LOCAL_TIME_SCRIPT } from './events.js';
+import { boardsUrlFor } from './boards.js';
+import { RSS_PATH, feedList, readLedger, rssMeta, rssPageHtml } from './syndicate.js';
 import {
   TABS, SORTS, tabPath, searchPageHtml, searchPageMeta, searchJson, searchLlms, manifestJson,
   openSearchXml, serviceWorker, maskableIconSvg, rebase,
@@ -143,6 +146,8 @@ export function normalize(spec) {
     booking: spec.booking && typeof spec.booking === 'object' ? spec.booking : null,
     advisor: spec.advisor && typeof spec.advisor === 'object' ? spec.advisor : null,
     builder: builderConfig(spec.builder, name),
+    events: eventsConfig(spec.events, name),
+    boardsUrl: boardsUrlFor(spec.boards),
     indexnowKey: spec.indexnowKey || indexNowKey(name),
     updated: spec.updated || new Date().toISOString().slice(0, 10),
   };
@@ -189,6 +194,8 @@ export function footZoneHtml(s, footers = '') {
     s.advisorLive ? `<a href="${esc(`${prefix}advisor/`)}">Advisor</a>` : '',
     s.builderLive ? `<a href="${esc(`${prefix}builder/`)}">Build</a>` : '',
     s.weeklyLive ? `<a href="${esc(`${prefix}weekly/`)}">Weekly</a>` : '',
+    s.eventsLive ? `<a href="${esc(`${prefix}events/`)}">Events</a>` : '',
+    s.rssLive ? `<a href="${esc(`${prefix}rss/`)}">RSS</a>` : '',
     `<a href="${esc(`${prefix}llms.txt`)}">llms.txt</a>`,
     s.moshpit ? '<a href="https://pit.world/directory">pit.world directory</a>' : '',
   ].filter(Boolean);
@@ -339,9 +346,14 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
     await writeFile(join(out, 'assets', 'icon-maskable-512.png'), await svgToPng(maskableIconSvg(s), { width: 512 }));
   }
   const foot = footers ? await renderFooters(s, { fetchImpl }) : '';
-  const { slot, search, resources, news } = await runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, searchOpts, newsOpts });
+  const { slot, search, resources, news, events } = await runPlugins(s, out, { fetchImpl, cacheDir, maxAgeMs, searchOpts, newsOpts });
   s.searchLive = Boolean(search?.live?.length);
   s.newsLive = Boolean(news?.live);
+  // events, boards, rss: header links. Events and RSS are pages of this site; Live and Boards lead out.
+  s.eventsLive = Boolean(events);
+  s.liveUrl = events ? events.channelUrl : null;
+  s.boardsLive = s.plugins.has('boards');
+  s.rssLive = s.plugins.has('rss') && feedList(s, { news, events }).length > 0;
   // advisor: a page that answers from what this build holds. Too little to go on, no page.
   const corpus = s.plugins.has('advisor') ? advisorCorpus(s, { search, resources }) : [];
   s.advisorLive = corpus.length >= ADVISOR_MIN_DOCS;
@@ -372,6 +384,10 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   if (s.advisorLive) pages.push(await writeAdvisor(s, corpus, out, { footers: foot, slot, ver }));
   if (s.builderLive) pages.push(await writeBuilder(s, out, { footers: foot, slot, ver }));
   if (s.weeklyLive) pages.push(...await writeWeekly(s, weekly, out, { footers: foot, slot, ver }));
+  if (s.eventsLive) pages.push(await writeEvents(s, events, out, { footers: foot, slot, ver }));
+  // After community is known: the board's feed is listed only when the board answers.
+  const feedsHere = s.rssLive ? feedList(s, { news, events }) : [];
+  if (s.rssLive) pages.push(await writeRss(s, feedsHere, out, { footers: foot, slot, ver, listing: await readLedger(cacheDir) }));
   s.extraUrls = pages.map((p) => p.url);
   await writeFile(join(out, 'site.webmanifest'), manifestJson(s, s.searchLive ? search : null));
   await writeFile(join(out, 'opensearch.xml'), openSearchXml(s));
@@ -379,7 +395,9 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   await writeFile(join(out, 'robots.txt'), robotsTxt(s));
   await writeFile(join(out, 'sitemap.xml'), sitemapXml(s, pages));
   const newsLlms = s.newsLive ? `\n\n## News\n\n${news.articles.map((article) => `- [${article.title}](${article.url}): ${article.dek}`).join('\n')}` : '';
-  await writeFile(join(out, 'llms.txt'), llmsTxt(s, { extra: `${s.searchLive ? searchLlms(s, search) : ''}${newsLlms}${weeklyLlms(s, weekly)}` }));
+  const eventsLlms = s.eventsLive ? `\n\n## Events\n\n- [${s.title} events](${s.url}${EVENTS_PATH}): live streams and meetings on PairUX (${events.channelUrl}); calendar ${events.calendarUrl}${events.streams.map((ev) => `\n- ${ev.start}: [${ev.title}](${ev.url})`).join('')}` : '';
+  const feedsLlms = feedsHere.length ? `\n\n## Feeds\n\n${feedsHere.map((f) => `- [${f.title}](${f.url}): ${f.about}`).join('\n')}` : '';
+  await writeFile(join(out, 'llms.txt'), llmsTxt(s, { extra: `${s.searchLive ? searchLlms(s, search) : ''}${newsLlms}${weeklyLlms(s, weekly)}${eventsLlms}${feedsLlms}` }));
   await writeFile(join(out, `${s.indexnowKey}.txt`), `${s.indexnowKey}\n`);
   await writeFile(join(out, '.well-known', 'openwebring.json'), JSON.stringify({ name: s.title, url: s.url, ring: 'profullstack', description: s.tagline }, null, 2) + '\n');
   return s;
@@ -450,6 +468,37 @@ async function writeBuilder(s, out, { footers, slot, ver }) {
   // The schema is a static file on the site: nothing to run, and dbml.db opens it from the link.
   await writeFile(join(dir, 'schema.dbml'), builderSchema(s));
   return { url: builderMeta(s).url, lastmod: s.updated, changefreq: 'weekly' };
+}
+
+/** Write the Events page and its feed. Returns the sitemap entry. */
+async function writeEvents(s, events, out, { footers, slot, ver }) {
+  const dir = join(out, EVENTS_PATH);
+  await mkdir(dir, { recursive: true });
+  // The waitlist form rides along; the home page's cards and sections do not.
+  const pageSlot = { ...slot, cards: [], sections: [], scripts: [...slot.scripts, LOCAL_TIME_SCRIPT] };
+  const { html } = eventsPageHtml(s, events, {
+    rebase,
+    chrome: ({ head, body, spec }) => withAssetVersion(shellHtml(spec, { head, main: `${body}\n<section class="card stack" aria-label="Waitlist"><h2>Get ${esc(s.title)} when it opens</h2>${slot.hero.join('\n')}</section>`, footers, slot: pageSlot }), ver),
+  });
+  await writeFile(join(dir, 'index.html'), html);
+  await writeFile(join(dir, 'feed.xml'), eventsFeedXml(s, events));
+  await writeFile(join(dir, 'events.json'), JSON.stringify(events, null, 2) + '\n');
+  return { url: eventsMeta(s).url, lastmod: s.updated, changefreq: 'daily' };
+}
+
+/** Write the feeds page. Returns the sitemap entry. */
+async function writeRss(s, list, out, { footers, slot, ver, listing }) {
+  const dir = join(out, RSS_PATH);
+  await mkdir(dir, { recursive: true });
+  const pageSlot = { ...slot, cards: [], sections: [] };
+  const { html } = rssPageHtml(s, list, {
+    rebase,
+    listing,
+    chrome: ({ head, body, spec }) => withAssetVersion(shellHtml(spec, { head, main: body, footers, slot: pageSlot }), ver),
+  });
+  await writeFile(join(dir, 'index.html'), html);
+  await writeFile(join(dir, 'feeds.json'), JSON.stringify(list, null, 2) + '\n');
+  return { url: rssMeta(s).url, lastmod: s.updated, changefreq: 'weekly' };
 }
 
 /** Below this many documents an advisor would only be guessing. */

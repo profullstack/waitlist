@@ -77,6 +77,9 @@ test('sorts: recent is newest first, trending lets votes lift an older hit', () 
 test('rebase prefixes relative links only', () => {
   assert.equal(rebase('<a href="assets/x.css"></a><a href="https://x"></a><a href="#f"></a><a href="../y"></a>', '../../'),
     '<a href="../../assets/x.css"></a><a href="https://x"></a><a href="#f"></a><a href="../y"></a>');
+  // Any scheme is absolute, not only http: phone, text and calendar links stay as written.
+  const schemes = '<a href="tel:+18885264640"></a><a href="sms:+19166599471"></a><a href="webcal://pairux.com/c/x/calendar.ics"></a><a href="mailto:a@b.c"></a><img src="data:image/png;base64,AA">';
+  assert.equal(rebase(schemes, '../'), schemes);
 });
 
 test('manifest: installable, with tab shortcuts', () => {
