@@ -43,6 +43,25 @@ export function boardUrl(s) {
   return s.moshpit ? `https://bbs.${s.name}.pit.world/` : null;
 }
 
+/**
+ * The name's newsgroups: Usenet-style threaded groups at https://social.<name>.pit.world
+ * (profullstack/pit-usenet; one account on every name, Sign in with CoinPay).
+ */
+export function socialUrl(s) {
+  return s.moshpit ? `https://social.${s.name}.pit.world/` : null;
+}
+
+/** True when the newsgroups answer over HTTPS. `/health` is the app's own: with the app down the relay answers 5xx. Never throws. */
+export async function socialLive(url, { fetchImpl = globalThis.fetch, timeoutMs = 10000 } = {}) {
+  if (!url) return false;
+  try {
+    const r = await fetchImpl(`${url}health`, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(timeoutMs), headers: { 'user-agent': '@profullstack/waitlist (+https://github.com/profullstack/waitlist)' } });
+    return r.status === 200;
+  } catch {
+    return false;
+  }
+}
+
 export async function brandJson(s) {
   const p = await lookPalette(s.look);
   return {
@@ -90,6 +109,7 @@ export function navHtml(s, { community = null, esc }) {
     s.builderLive ? `<a href="${esc(`${prefix}builder/`)}">Build</a>` : '',
     s.weeklyLive ? `<a href="${esc(`${prefix}weekly/`)}">Weekly</a>` : '',
     s.rssLive ? `<a href="${esc(`${prefix}rss/`)}">RSS</a>` : '',
+    s.social ? `<a href="${esc(s.social)}" rel="noopener" title="Threaded plain-text newsgroups for ${esc(s.title)}">Newsgroups</a>` : '',
     community ? `<a class="waitlist-community" href="${esc(community)}" rel="noopener">Community</a>` : '',
   ].filter(Boolean);
   if (!links.length) return '';

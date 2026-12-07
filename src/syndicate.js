@@ -42,6 +42,7 @@ export function feedList(s, { news = null, events = null } = {}) {
   if (news?.live) list.push({ id: 'news', title: `${s.title} news`, about: `Source-linked articles from the ${s.title} news desk.`, url: `${s.url}news/feed.xml`, json: `${s.url}news/feed.json` });
   if (events) list.push({ id: 'events', title: `${s.title} events`, about: 'Live streams, meetings and dates as they are scheduled.', url: `${s.url}${EVENTS_PATH}feed.xml`, extra: { label: 'calendar.ics', url: events.calendarUrl } });
   if (s.community) list.push({ id: 'community', title: `${s.title} community`, about: 'New topics and replies on the community board.', url: `${s.community}feed.xml` });
+  if (s.social) list.push({ id: 'newsgroups', title: `${s.title} newsgroups`, about: 'New threads in the newsgroups.', url: `${s.social}atom.xml` });
   if (s.plugins.has('board')) list.push({ id: 'discussion', title: `${s.title} discussion`, about: 'Comments left on this site.', url: `${s.api}/api/comments/feed?dn=${encodeURIComponent(s.dn)}` });
   return list;
 }
