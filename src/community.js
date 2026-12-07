@@ -82,6 +82,7 @@ export function navHtml(s, { community = null, esc }) {
     s.searchLive ? `<a href="${esc(`${prefix}search/`)}">Search</a>` : '',
     s.advisorLive ? `<a href="${esc(`${prefix}advisor/`)}">Advisor</a>` : '',
     s.builderLive ? `<a href="${esc(`${prefix}builder/`)}">Build</a>` : '',
+    s.weeklyLive ? `<a href="${esc(`${prefix}weekly/`)}">Weekly</a>` : '',
     community ? `<a class="waitlist-community" href="${esc(community)}" rel="noopener">Community</a>` : '',
   ].filter(Boolean);
   if (!links.length) return '';

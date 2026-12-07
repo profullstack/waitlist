@@ -5,6 +5,7 @@
 import { mkdir, writeFile, copyFile, readFile, readdir } from 'node:fs/promises';
 import { pluginSet, keywordsFor, runPlugins, baseSlot, affiliateConfig, buildsConfig } from './plugins.js';
 import { ADVISOR_PATH, advisorCardHtml, advisorContextJson, advisorCorpus, advisorConfig, advisorDataset, advisorMeta, advisorPageHtml } from './advisor.js';
+import { WEEKLY_PATH, fetchWeekly, weeklyCardHtml, weeklyJson, weeklyLlms, weeklyMeta, weeklyPageHtml } from './weekly.js';
 import { BUILDER_PATH, builderCardHtml, builderConfig, builderMeta, builderPageHtml, builderSchema } from './builder.js';
 import { boardLive, boardUrl, brandJson, navHtml } from './community.js';
 import {
@@ -187,6 +188,7 @@ export function footZoneHtml(s, footers = '') {
     s.searchLive ? `<a href="${esc(`${prefix}search/`)}">Search</a>` : '',
     s.advisorLive ? `<a href="${esc(`${prefix}advisor/`)}">Advisor</a>` : '',
     s.builderLive ? `<a href="${esc(`${prefix}builder/`)}">Build</a>` : '',
+    s.weeklyLive ? `<a href="${esc(`${prefix}weekly/`)}">Weekly</a>` : '',
     `<a href="${esc(`${prefix}llms.txt`)}">llms.txt</a>`,
     s.moshpit ? '<a href="https://pit.world/directory">pit.world directory</a>' : '',
   ].filter(Boolean);
@@ -313,7 +315,7 @@ export async function renderFooters(s, { fetchImpl = globalThis.fetch } = {}) {
  * Write the site for one spec into `out`. Returns the normalized spec.
  * `images: false` skips the PNG renders (og.png, icons), e.g. where @resvg/resvg-js cannot load.
  */
-export async function buildSite(spec, out, { footers = true, images = true, fetchImpl, cacheDir = null, maxAgeMs, searchOpts = {}, newsOpts = {} } = {}) {
+export async function buildSite(spec, out, { footers = true, images = true, fetchImpl, cacheDir = null, maxAgeMs, searchOpts = {}, newsOpts = {}, now } = {}) {
   const s = normalize(spec);
   await mkdir(join(out, 'assets'), { recursive: true });
   await mkdir(join(out, '.well-known'), { recursive: true });
@@ -349,6 +351,10 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   }
   s.builderLive = s.plugins.has('builder');
   if (s.builderLive) slot.cards.push(builderCardHtml(s));
+  // weekly: what people built and shared for this name this week, and the weeks before.
+  const weekly = s.plugins.has('weekly') ? await fetchWeekly(s, { fetchImpl, cacheDir, ...(now ? { now } : {}) }) : null;
+  s.weeklyLive = Boolean(weekly?.live);
+  if (s.weeklyLive) slot.cards.push(weeklyCardHtml(s, weekly));
   // community: the name's own board, linked once it answers over HTTPS; brand.json for its look.
   if (s.plugins.has('community')) {
     s.community = (await boardLive(boardUrl(s), { fetchImpl })) ? boardUrl(s) : null;
@@ -365,6 +371,7 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   // not even a redirect (Anthony 2026-12-06): the path is a plain 404.
   if (s.advisorLive) pages.push(await writeAdvisor(s, corpus, out, { footers: foot, slot, ver }));
   if (s.builderLive) pages.push(await writeBuilder(s, out, { footers: foot, slot, ver }));
+  if (s.weeklyLive) pages.push(...await writeWeekly(s, weekly, out, { footers: foot, slot, ver }));
   s.extraUrls = pages.map((p) => p.url);
   await writeFile(join(out, 'site.webmanifest'), manifestJson(s, s.searchLive ? search : null));
   await writeFile(join(out, 'opensearch.xml'), openSearchXml(s));
@@ -372,7 +379,7 @@ export async function buildSite(spec, out, { footers = true, images = true, fetc
   await writeFile(join(out, 'robots.txt'), robotsTxt(s));
   await writeFile(join(out, 'sitemap.xml'), sitemapXml(s, pages));
   const newsLlms = s.newsLive ? `\n\n## News\n\n${news.articles.map((article) => `- [${article.title}](${article.url}): ${article.dek}`).join('\n')}` : '';
-  await writeFile(join(out, 'llms.txt'), llmsTxt(s, { extra: `${s.searchLive ? searchLlms(s, search) : ''}${newsLlms}` }));
+  await writeFile(join(out, 'llms.txt'), llmsTxt(s, { extra: `${s.searchLive ? searchLlms(s, search) : ''}${newsLlms}${weeklyLlms(s, weekly)}` }));
   await writeFile(join(out, `${s.indexnowKey}.txt`), `${s.indexnowKey}\n`);
   await writeFile(join(out, '.well-known', 'openwebring.json'), JSON.stringify({ name: s.title, url: s.url, ring: 'profullstack', description: s.tagline }, null, 2) + '\n');
   return s;
@@ -404,6 +411,27 @@ async function writeSearch(s, search, out, { footers, slot, ver, images }) {
     pages.push({ url: m.url, lastmod: data.fetchedAt.slice(0, 10), image: m.image, changefreq: 'daily' });
   }
   await writeFile(join(out, 'search.json'), searchJson(s, search));
+  return pages;
+}
+
+/**
+ * Write the Weekly pages: weekly/ (this week), weekly/<ISO week>/ for every
+ * recorded week, and weekly/weekly.json. Returns the sitemap entries; a board
+ * with nothing on it yet is written (noindex) but left out of the sitemap.
+ */
+async function writeWeekly(s, weekly, out, { footers, slot, ver }) {
+  const root = join(out, WEEKLY_PATH);
+  await mkdir(root, { recursive: true });
+  const pageSlot = { ...slot, cards: [], sections: [] };
+  const chrome = ({ head, body, spec }) => withAssetVersion(shellHtml(spec, { head, main: `${body}\n<section class="card stack" aria-label="Waitlist"><h2>Get ${esc(s.title)} when it opens</h2>${slot.hero.join('\n')}</section>`, footers, slot: pageSlot }), ver);
+  await writeFile(join(root, 'index.html'), weeklyPageHtml(s, weekly, weekly.week, { chrome, rebase }).html);
+  await writeFile(join(root, 'weekly.json'), weeklyJson(s, weekly));
+  const pages = weekly.hasContent ? [{ url: weeklyMeta(s, weekly.week).url, lastmod: s.updated, changefreq: 'daily' }] : [];
+  for (const week of weekly.weeks) {
+    await mkdir(join(root, week.id), { recursive: true });
+    await writeFile(join(root, week.id, 'index.html'), weeklyPageHtml(s, weekly, week, { chrome, rebase, current: false }).html);
+    if (week.entries.length) pages.push({ url: weeklyMeta(s, week, { current: false }).url, lastmod: (week.updatedAt || week.end).slice(0, 10), changefreq: week.id === weekly.week.id ? 'daily' : 'yearly' });
+  }
   return pages;
 }
 

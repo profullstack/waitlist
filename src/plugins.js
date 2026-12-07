@@ -18,6 +18,8 @@
  *   builds  "Build this site": the community builds of this name (anyone may publish
  *          one on c0mpute under their own account), previews, member votes and the
  *          contributor commands (`"builds": {"enabled": true}`, see buildsConfig).
+ *   weekly  "Top this week": a Weekly page (weekly/, weekly/<ISO week>/, weekly.json) ranking
+ *          what people built and shared in public for the name that week (src/weekly.js).
  */
 import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -30,7 +32,7 @@ import { fetchNews } from './news.js';
 
 const require = createRequire(import.meta.url);
 
-export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'news', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder', 'builds', 'hosted-apps'];
+export const PLUGINS = ['form', 'stats', 'ab', 'faq', 'search', 'resources', 'news', 'board', 'share', 'feed', 'buyaday', 'book', 'promo', 'affiliate', 'community', 'advisor', 'builder', 'builds', 'weekly', 'hosted-apps'];
 
 /** Resolve a site's `plugins` setting to a Set (default: all of them). */
 export function pluginSet(setting) {

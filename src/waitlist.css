@@ -73,7 +73,17 @@
 
 /* advisor plugin: the question box on advisor/ (src/advisor-client.js). */
 site-advisor { display: block; }
-.advisor-section, .builder-section { margin-block-start: 2rem; }
+.advisor-section, .builder-section, .wl-weekly-section { margin-block-start: 2rem; }
+.wl-weekly-section { margin-block-end: 2rem; }
+.wl-weekly-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
+.wl-weekly-entry { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; gap: 1rem; align-items: start; padding: 1rem; border: 1px solid var(--pf-color-border, color-mix(in srgb, currentColor 25%, transparent)); border-radius: var(--pf-radius-md, .5rem); background: var(--pf-color-surface, Canvas); color: var(--pf-color-ink, CanvasText); }
+.wl-weekly-entry h3 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.wl-weekly-entry p { margin: 0; overflow-wrap: anywhere; }
+.wl-weekly-rank { font-family: var(--pf-font-mono, ui-monospace, monospace); font-size: 1.5rem; font-weight: 700; line-height: 1.2; text-align: center; }
+.wl-weekly-score { font-weight: 700; white-space: nowrap; text-align: end; }
+.wl-weekly-score small { display: block; font-weight: 400; }
+.wl-weekly-archive { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+@media (max-width: 30rem) { .wl-weekly-entry { grid-template-columns: 2rem minmax(0, 1fr); } .wl-weekly-score { grid-column: 2; text-align: start; } }
 .builder-section pre, .card pre { overflow-x: auto; }
 .advisor-section pre { overflow-x: auto; }
 .advisor-turn { padding-block: 0.6rem; border-block-end: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
