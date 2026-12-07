@@ -148,7 +148,14 @@ test('a new board is seeded with a request card and the site points, and its rea
   assert.equal(calls.length, 4);
   assert.ok(calls.every((c) => c.auth === 'Bearer hk_test'));
   assert.equal(calls[0].body.title, 'comp.lang roadmap');
+  assert.equal(board.seeded, 3);
   await assert.rejects(createBoard(spec, { key: '', fetchImpl }), /HOSHIN_KEY/);
+  // A card that will not save does not orphan the board: it is still returned, to be linked.
+  let cardCalls = 0;
+  const flaky = async (url, init) => (url.endsWith('/api/v1/boards') ? res({ id: 'b2', view_token: 'hv_v2' }, { status: 201 }) : (++cardCalls, cardCalls === 1 ? res({ id: 'c' }, { status: 201 }) : res({ error: 'busy' }, { status: 503 })));
+  const partial = await createBoard(spec, { key: 'hk_test', fetchImpl: flaky, gapMs: 0 });
+  assert.deepEqual([partial.url, partial.seeded], ['https://hoshin.lean.pit.world/b/b2?t=hv_v2', 1]);
+  assert.equal(cardCalls, 3, 'the failed card is tried twice, then seeding stops');
   // Sites that have a board are left alone.
   const specs = [{ name: 'a.b', boards: { url: 'https://hoshin.lean.pit.world/b/x?t=hv_y' } }, { name: 'c.d' }];
   const { made } = await ensureBoards(specs, { key: 'hk_test', fetchImpl, gapMs: 0 });

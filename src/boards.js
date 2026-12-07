@@ -38,7 +38,11 @@ export function seedCards(spec) {
 
 /**
  * Make a board for a site and seed it. `key` is the workspace key (hk_...) that
- * will own it. Returns { id, url } where url is the public read link.
+ * will own it. Returns { id, url, seeded } where url is the public read link.
+ *
+ * Once the board exists it is returned whatever happens next: a card that fails
+ * to save (after one retry) ends the seeding with `seeded` short of the full
+ * count, instead of throwing away a board nothing would then link to.
  */
 export async function createBoard(spec, { key, fetchImpl = globalThis.fetch, base = HOSHIN, gapMs = 300 } = {}) {
   if (!/^hk_/.test(String(key || ''))) throw new Error('a hoshin workspace key (hk_...) is needed: set HOSHIN_KEY');
@@ -51,17 +55,24 @@ export async function createBoard(spec, { key, fetchImpl = globalThis.fetch, bas
   const title = spec.title || spec.name;
   const board = await call('/api/v1/boards', { title: `${title} roadmap`.slice(0, 140), vision: String(spec.tagline || `What ${title} is building, and what people have asked for.`).slice(0, 2000), horizon: '' });
   if (!board.id || !board.view_token) throw new Error('hoshin did not return a board id and read link');
+  let seeded = 0;
   for (const card of seedCards(spec)) {
     await sleep(gapMs);
-    await call(`/api/v1/boards/${board.id}/cards`, card);
+    try {
+      await call(`/api/v1/boards/${board.id}/cards`, card);
+    } catch {
+      await sleep(gapMs * 5);
+      try { await call(`/api/v1/boards/${board.id}/cards`, card); } catch { break; }
+    }
+    seeded++;
   }
-  return { id: board.id, url: `${base}/b/${board.id}?t=${board.view_token}` };
+  return { id: board.id, url: `${base}/b/${board.id}?t=${board.view_token}`, seeded };
 }
 
 /**
  * Give every site in `specs` a board that lacks one. Mutates and returns the
- * specs; `made` lists the names that got a new board. One failure stops the run
- * with what was made so far already written into the specs.
+ * specs; `made` lists the names that got a new board. A board that cannot be
+ * made stops the run with what was made so far already written into the specs.
  */
 export async function ensureBoards(specs, { key, fetchImpl = globalThis.fetch, base = HOSHIN, gapMs = 300, log = () => {} } = {}) {
   const made = [];
@@ -70,7 +81,7 @@ export async function ensureBoards(specs, { key, fetchImpl = globalThis.fetch, b
     const board = await createBoard(spec, { key, fetchImpl, base, gapMs });
     spec.boards = { url: board.url };
     made.push(spec.name);
-    log(`${spec.name}\t${board.url}`);
+    log(`${spec.name}\t${board.url}${board.seeded < seedCards(spec).length ? `\t(only ${board.seeded} of ${seedCards(spec).length} cards saved)` : ''}`);
     await sleep(gapMs);
   }
   return { specs, made };
