@@ -12,6 +12,8 @@
 import { esc, headTags, clip } from './seo.js';
 
 export const C0MPUTE = 'https://c0mpute.com';
+/** Where a site published with `c0mpute hosting publish` is served. */
+export const GATEWAY = 'https://gateway.c0mpute.com';
 /** Small on purpose: workers train LoRA in fp32, on CPU as often as GPU. */
 export const TRAIN_BASE = 'Qwen/Qwen2.5-0.5B-Instruct';
 export const ADVISOR_PATH = 'advisor/';
@@ -112,6 +114,21 @@ export function advisorCommands(s) {
       `c0mpute train lora --base ${TRAIN_BASE} --dataset dataset.jsonl --name ${slug(s.name)}-advisor`,
     ],
     ask: [`c0mpute chat --system "$(curl -s ${base}prompt.txt)" "What is ${s.title}?"`],
+    // What to do with the adapter `train` leaves in ./adapter.
+    use: [`c0mpute infernet text chat --adapter adapter "What is ${s.title}?"`],
+    publish: [`c0mpute hosting publish adapter --name ${slug(s.name)}-advisor`],
+    fetch: [
+      'mkdir adapter && cd adapter',
+      `for f in adapter_config.json adapter_model.safetensors manifest.json; do curl -sO ${GATEWAY}/s/SITE_ID/$f; done`,
+      `cd .. && c0mpute infernet text chat --adapter adapter "What is ${s.title}?"`,
+    ],
+    serve: [
+      'npm i -g @infernetprotocol/cli',
+      'infernet model runtime setup --peft --yes',
+      'c0mpute node link',
+      'c0mpute infernet text serve',
+    ],
+    hire: [`c0mpute infernet text chat --adapter adapter --worker YOUR_PEER_ID "What is ${s.title}?"`],
   };
 }
 
@@ -168,6 +185,19 @@ export function advisorPageHtml(s, corpus, { chrome, rebase }) {
     <pre><code>${esc(cmd.train.join('\n'))}</code></pre>
     <p class="muted">The last command only checks the data and shows a preview. Add <code>--yes</code> to send it to a worker; training is paid from your c0mpute balance at the price the worker bids.</p>
   </section>
+  <section class="stack advisor-section" aria-labelledby="advisor-sell"><h2 id="advisor-sell">Use it, publish it, rent it out</h2>
+    <p>Training leaves the adapter in <code>adapter/</code>. Ask it a question: a worker on the network loads it and answers, and you pay that worker's bid (up to $0.05 an answer unless you set <code>--max-price</code>).</p>
+    <pre><code>${esc(cmd.use.join('\n'))}</code></pre>
+    <p><strong>Let others use it.</strong> Publish the folder on c0mpute hosting. The network keeps three copies and prints a public address with a site id:</p>
+    <pre><code>${esc(cmd.publish.join('\n'))}</code></pre>
+    <p>Anyone with that site id can download the adapter and ask it, on any worker (put the id in place of <code>SITE_ID</code>):</p>
+    <pre><code>${esc(cmd.fetch.join('\n'))}</code></pre>
+    <p><strong>Rent it out on your node.</strong> Turn your machine into a worker that trains and answers with adapters, yours included. Each job's bid is charged to the buyer's c0mpute balance and paid to your node, less the 5% house fee:</p>
+    <pre><code>${esc(cmd.serve.join('\n'))}</code></pre>
+    <p>The last command prints your peer id. Share it with the site id, and a buyer sends their questions to your node only (anyone else running the same four commands can serve the adapter too, and is paid the same way):</p>
+    <pre><code>${esc(cmd.hire.join('\n'))}</code></pre>
+    <p class="muted">A job is paid when the buyer's machine is linked to a c0mpute account (<code>c0mpute node link</code>); a worker bids the buyer's cap. A published adapter is public: anyone can download it and serve it. There is no private, paid listing for a single adapter yet.</p>
+  </section>
   ${known ? `<section class="stack advisor-section" aria-labelledby="advisor-knows"><h2 id="advisor-knows">What it knows</h2><ul class="waitlist-points">${known}</ul>
     <p class="muted">Machine-readable: <a href="${base}context.json">context.json</a> · <a href="${base}prompt.txt">prompt.txt</a></p></section>` : ''}`;
   const head = headTags(ps);
@@ -177,5 +207,5 @@ export function advisorPageHtml(s, corpus, { chrome, rebase }) {
 /** context.json: the prompt and the documents, for agents and the CLI. */
 export function advisorContextJson(s, corpus) {
   const cfg = advisorConfig(s, corpus);
-  return JSON.stringify({ site: s.title, host: s.host, updated: s.updated, model: cfg.model, system: cfg.system, documents: corpus, dataset: `${s.url}${ADVISOR_PATH}dataset.jsonl`, train: { base: TRAIN_BASE, commands: advisorCommands(s).train } }, null, 2) + '\n';
+  return JSON.stringify({ site: s.title, host: s.host, updated: s.updated, model: cfg.model, system: cfg.system, documents: corpus, dataset: `${s.url}${ADVISOR_PATH}dataset.jsonl`, train: { base: TRAIN_BASE, commands: advisorCommands(s).train, use: advisorCommands(s).use, publish: advisorCommands(s).publish, serve: advisorCommands(s).serve } }, null, 2) + '\n';
 }
