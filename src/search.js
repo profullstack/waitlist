@@ -285,10 +285,14 @@ export function searchJsonLd(s, tabId, data, hits, m) {
   return `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c')}</script>`;
 }
 
-/** Rewrite the page's relative links (assets/, llms.txt, ...) for a page `depth` folders down. */
+/**
+ * Rewrite the page's relative links (assets/, llms.txt, ...) for a page `depth` folders down.
+ * Anything with a scheme is left alone, not only http: the footer's tel: and sms: links and a
+ * webcal: calendar link used to come out as ../tel:+1... on every page below the home page.
+ */
 export function rebase(html, prefix) {
   if (!prefix) return html;
-  return html.replace(/((?:href|src)=")(?!https?:|\/|#|data:|mailto:|\.\.\/)([^"]*)(")/g, `$1${prefix}$2$3`);
+  return html.replace(/((?:href|src)=")(?![a-zA-Z][a-zA-Z0-9+.-]*:|\/|#|\.\.\/)([^"]*)(")/g, `$1${prefix}$2$3`);
 }
 
 /**

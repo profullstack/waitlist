@@ -233,6 +233,9 @@ test('a build writes the Events and RSS pages, links them, and lists them for cr
   assert.match(events, /href="\.\.\/assets\/site\.css\?v=/);
   assert.match(events, /webcal:\/\/pairux\.com\/c\/moshcoding\/calendar\.ics/);
   assert.match(events, /Request a feature on the board/);
+  // Its own feed, not the site feed one folder up; and the feeds page.
+  assert.match(events, /<a href="\.\.\/events\/feed\.xml">events RSS<\/a>/);
+  assert.match(events, /<a href="\.\.\/rss\/">every comp\.lang feed<\/a>/);
   assert.match(events, /<link rel="canonical" href="https:\/\/comp\.lang\.pit\.world\/events\/">/);
   assert.ok(!events.includes('javascript:alert'));
   assert.match(await readFile(join(out, 'events', 'feed.xml'), 'utf8'), /<title>Live: Build comp\.lang live, part 1<\/title>/);

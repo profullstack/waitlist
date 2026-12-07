@@ -276,7 +276,7 @@ export function eventsPageHtml(s, events, { chrome, rebase }) {
     </section>
   </div>
   ${upcoming}
-  <p class="muted">Feeds: <a href="feed.xml">events RSS</a> · <a href="../${'rss/'}">every ${esc(s.title)} feed</a></p>`;
+  <p class="muted">Feeds: <a href="${EVENTS_PATH}feed.xml">events RSS</a>${s.rssLive ? ` · <a href="rss/">every ${esc(s.title)} feed</a>` : ''}</p>`;
   return { html: rebase(chrome({ head: `${headTags(ps)}\n${structuredData(s, events)}\n<link rel="alternate" type="application/rss+xml" title="${esc(s.title)} events" href="${esc(m.url)}feed.xml">\n<link rel="alternate" type="text/calendar" title="${esc(handle)} on PairUX" href="${esc(events.calendarUrl)}">`, body, spec: ps }), '../'), meta: m };
 }
 
