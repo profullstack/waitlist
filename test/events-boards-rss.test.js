@@ -51,6 +51,9 @@ test('a NicheDB collection is used only when a whole label of the name fits', ()
   assert.equal(eventsConfig({ collection: '../x', channel: 'a b' }, 'comp.lang').collection, null);
   assert.equal(eventsConfig({ channel: 'a b' }, 'comp.lang').channel, DEFAULT_CHANNEL);
   assert.equal(eventsConfig({ channel: 'profullstack', days: 500 }, 'x.y').days, 90);
+  assert.ok(eventsConfig(null, 'x.y').elsewhere.length >= 4);
+  assert.deepEqual(eventsConfig({ elsewhere: [{ label: 'Ours', url: 'https://e.example/' }, { label: 'Bad', url: 'javascript:1' }] }, 'x.y').elsewhere, [{ label: 'Ours', url: 'https://e.example/', about: '' }]);
+  assert.deepEqual(eventsConfig({ elsewhere: [] }, 'x.y').elsewhere, []);
 });
 
 test('iCalendar: folded lines, escapes, dates', () => {
@@ -240,6 +243,8 @@ test('a build writes the Events and RSS pages, links them, and lists them for cr
   assert.match(events, /href="\.\.\/assets\/site\.css\?v=/);
   assert.match(events, /webcal:\/\/pairux\.com\/c\/moshcoding\/calendar\.ics/);
   assert.match(events, /Request a feature on the board/);
+  assert.match(events, /<h2 id="events-elsewhere">More events<\/h2>/);
+  assert.match(events, /href="https:\/\/luma\.com\/profullstack"/);
   // Its own feed, not the site feed one folder up; and the feeds page.
   assert.match(events, /<a href="\.\.\/events\/feed\.xml">events RSS<\/a>/);
   assert.match(events, /<a href="\.\.\/rss\/">every comp\.lang feed<\/a>/);
