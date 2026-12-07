@@ -127,7 +127,7 @@ const byDate = (a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt);
 /**
  * Newest first across topics. A topic feed is every recent post from feeds that
  * cover the word, and those feeds post about other things too, so posts that
- * mention it come first; the rest only fill in when fewer than 3 do.
+ * mention it come first; the rest only fill in, after them, when fewer than 3 do.
  */
 function merge(groups, now, limit) {
   const seen = new Set();
@@ -138,7 +138,7 @@ function merge(groups, now, limit) {
   const on = all.filter((x) => x.onTopic);
   // At most two posts from one feed, so a daily poster does not fill the list.
   const per = new Map();
-  return (on.length >= 3 ? on : all).filter((x) => {
+  return (on.length >= 3 ? on : [...on, ...all.filter((x) => !x.onTopic)]).filter((x) => {
     const n = per.get(x.publisher) || 0;
     per.set(x.publisher, n + 1);
     return n < 2;
@@ -213,7 +213,7 @@ export async function fetchTopics(site, {
 const day = (iso) => new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(iso));
 
 function listHtml(items) {
-  return `<ul role="list" class="wl-topics-list stack" data-space="sm">${items.map((x) => `<li data-pit-result data-url="${esc(x.url)}" data-title="${esc(x.title)}" data-tab="web"><a href="${esc(x.url)}" rel="noopener"><strong>${esc(x.title)}</strong></a> <small class="muted">${x.feedPage ? `<a href="${esc(x.feedPage)}" rel="noopener">${esc(x.publisher)}</a>` : esc(x.publisher)} · <time datetime="${esc(x.publishedAt)}">${esc(day(x.publishedAt))}</time></small></li>`).join('')}</ul>`;
+  return `<ul role="list" class="wl-topics-list stack" data-space="sm">${items.map((x) => `<li><a href="${esc(x.url)}" rel="noopener"><strong>${esc(x.title)}</strong></a> <small class="muted">${x.feedPage ? `<a href="${esc(x.feedPage)}" rel="noopener">${esc(x.publisher)}</a>` : esc(x.publisher)} · <time datetime="${esc(x.publishedAt)}">${esc(day(x.publishedAt))}</time></small></li>`).join('')}</ul>`;
 }
 
 /**

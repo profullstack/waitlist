@@ -478,7 +478,7 @@ function sourcesHtml(sources) {
 export function newsArticleBody(site, news, article) {
   const parts = article.sections.map((section) => `<section class="stack" aria-labelledby="section-${esc(section.heading.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}"><h2 id="section-${esc(section.heading.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}">${esc(section.heading)}</h2><p>${esc(section.text)} ${section.citations.map((id) => `<a class="wl-news-citation" href="#source-${esc(id)}" aria-label="Source ${esc(id.replace('source-', ''))}">[${esc(id.replace('source-', ''))}]</a>`).join(' ')}</p></section>`).join('');
   const related = `<section class="card stack" aria-labelledby="related"><h2 id="related">Related stories</h2>${article.related?.length
-    ? `<ul role="list">${article.related.slice(0, 5).map((item) => `<li><a href="${esc(item.url)}" rel="noopener">${esc(item.title)}</a><small>${esc(item.publisher)}</small></li>`).join('')}</ul>`
+    ? `<ul class="wl-news-related" role="list">${article.related.slice(0, 5).map((item) => `<li><a href="${esc(item.url)}" rel="noopener">${esc(item.title)}</a><small>${esc(item.publisher)}</small></li>`).join('')}</ul>`
     : '<p class="muted">Related coverage will appear as this desk adds sources.</p>'}</section>`;
   const reads = `<section class="card stack" aria-labelledby="most-read"><h2 id="most-read">Most read this week</h2>${news.mostRead?.length
     ? `<ol>${news.mostRead.map((item) => `<li><a href="${esc(item.url)}">${esc(item.title)}</a> <small>${Number(item.reads).toLocaleString()} reads</small></li>`).join('')}</ol>`
