@@ -103,7 +103,8 @@ site-advisor { display: block; }
 .wl-news-ticker ol { list-style: none; padding: 0; margin: 0; display: grid; gap: .55rem; }
 .wl-news-ticker li { display: grid; grid-template-columns: minmax(8rem, auto) minmax(0, 1fr) auto; align-items: baseline; gap: .6rem; }
 .wl-news-ticker time, .wl-news-ticker small, .wl-news-related small, .wl-news-sources small { color: var(--pf-color-muted, inherit); font-size: .85em; }
-.wl-news-article { max-width: 46rem; margin-inline: auto; }
+/* Same left edge as the header, ticker and sources above and below it. */
+.wl-news-article { max-width: 46rem; }
 .wl-news-article section + section { margin-block-start: 1.5rem; }
 .wl-news-citation { font-family: var(--pf-font-mono, ui-monospace, monospace); font-size: .82em; margin-inline-start: .15em; }
 .wl-news-related, .wl-news-sources ol { display: grid; gap: .7rem; }
@@ -135,3 +136,20 @@ site-advisor { display: block; }
 /* rss plugin: the feed list on rss/ (src/syndicate.js). */
 .wl-feed-url { inline-size: 100%; min-inline-size: 0; font-family: ui-monospace, monospace; font-size: 0.85em; }
 .wl-feed-note { margin-block-start: 1.5rem; }
+
+/* The `split` look (an A/B arm in @profullstack/css) paints the right 42% of the
+   VIEWPORT indigo with a fixed background and caps the hero at 52%. That is a
+   landing-page layout: on an article, the weekly board or any long page, the
+   panel sits behind every right-hand column as you scroll and squeezes the
+   headline into a sliver. Keep the page white and draw the panel inside the
+   landing hero only (the one with the signup form). */
+:root[data-look="split"] body { background: var(--pf-color-canvas, #fff); }
+:root[data-look="split"] body::before { display: none; }
+:root[data-look="split"] main > header { max-inline-size: none; }
+@media (min-width: 52.01rem) {
+  :root[data-look="split"] main > header:has(waitlist-form) { position: relative; isolation: isolate; padding-inline-end: 46%; }
+  :root[data-look="split"] main > header:has(waitlist-form)::after {
+    content: ""; position: absolute; inset: 1.5rem 0 1.5rem 58%; z-index: -1; pointer-events: none; border-radius: var(--pf-radius-lg, 12px);
+    background: radial-gradient(circle at 30% 30%, rgb(255 255 255 / .25) 0 6rem, transparent 6rem), radial-gradient(circle at 70% 75%, rgb(255 255 255 / .12) 0 9rem, transparent 9rem), var(--pf-color-primary, #4f46e5);
+  }
+}
