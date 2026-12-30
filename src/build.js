@@ -306,7 +306,11 @@ export async function renderFooters(s, { fetchImpl = globalThis.fetch } = {}) {
   let out = '';
   try {
     const { footerHtml } = await import('@profullstack/footer');
-    out += await footerHtml({ site: `https://${s.host}/`, since: 2026 });
+    const site = `https://${s.host}/`;
+    // The baked copy is what crawlers and the ring verifier read; embed.js swaps in the @latest one in the
+    // browser, so a footer release shows at once instead of after the next daily rebuild.
+    out += `<div data-profullstack-footer data-site="${esc(site)}" data-since="2026">${await footerHtml({ site, since: 2026 })}</div>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@profullstack/footer@latest/src/embed.js"></script>`;
   } catch (err) {
     process.emitWarning(`webring footer skipped for ${s.host}: ${err.message}`);
   }

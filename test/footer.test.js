@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 process.env.CROSS_PROMO = 'bundled'; // never reach the CDN from a test
+process.env.PROFULLSTACK_FOOTER_VERSION = 'bundled';
 
-const { normalize, footZoneHtml, shellHtml } = await import('../src/build.js');
+const { normalize, footZoneHtml, shellHtml, renderFooters } = await import('../src/build.js');
 
 test('the foot zone is one band: site links, small print, then the network footers', () => {
   const s = { ...normalize({ name: 'alt.atheism' }), searchLive: true, advisorLive: true };
@@ -38,4 +39,11 @@ test('a clearnet site has no Moshpit line, no directory link and no script', () 
   assert.ok(!html.includes('data-wl-native'));
   assert.ok(!html.includes('pit.world'));
   assert.ok(!html.includes('<script'));
+});
+
+test('the shared footer is baked in and follows @latest in the browser', async () => {
+  const html = await renderFooters(normalize({ name: 'example.com' }));
+  assert.match(html, /<div data-profullstack-footer data-site="https:\/\/example\.com\/" data-since="2026"><footer class="pfs-footer"/);
+  assert.match(html, /webring/);
+  assert.match(html, /<script type="module" src="https:\/\/cdn\.jsdelivr\.net\/npm\/@profullstack\/footer@latest\/src\/embed\.js">/);
 });
